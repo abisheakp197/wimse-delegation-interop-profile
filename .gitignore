@@ -1,0 +1,30 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.vscode/
+.idea/
+
+# Environment & Local Secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+vault.json
+
+# IETF Draft Build & Preview Artifacts
+.xml2rfc/
+.refcache/
+*.html
+*.prepped.xml
+
+# Test Harness & Scripting Caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+target/
+*.log
