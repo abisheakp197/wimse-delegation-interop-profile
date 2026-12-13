@@ -1,0 +1,93 @@
+name: Validate Conformance Fixtures
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'conformance/**'
+      - '.github/workflows/validate-fixtures.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'conformance/**'
+      - '.github/workflows/validate-fixtures.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-json-schema:
+    name: Validate Conformance Schema & Fixtures
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install jsonschema validator
+        run: python -m pip install --upgrade pip jsonschema
+
+      - name: Validate schema and all positive/negative fixtures
+        run: |
+          python - <<'PY'
+          import glob
+          import json
+          import sys
+          from jsonschema import Draft202012Validator, validators
+
+          schema_path = "conformance/schema/fixture.schema.json"
+          with open(schema_path, "r", encoding="utf-8") as f:
+              schema = json.load(f)
+
+          Draft202012Validator.check_schema(schema)
+          validator = Draft202012Validator(schema)
+
+          fixture_files = sorted(
+              glob.glob("conformance/fixtures/**/*.json", recursive=True)
+          )
+          if not fixture_files:
+              print("ERROR: No fixture JSON files found under conformance/fixtures/", file=sys.stderr)
+              sys.exit(1)
+
+          seen_ids = {}
+          errors = []
+
+          for path in fixture_files:
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      instance = json.load(f)
+              except json.JSONDecodeError as exc:
+                  errors.append(f"{path}: invalid JSON ({exc})")
+                  continue
+
+              for err in sorted(validator.iter_errors(instance), key=str):
+                  loc = ".".join(str(p) for p in err.absolute_path) or "<root>"
+                  errors.append(f"{path} [{loc}]: {err.message}")
+
+              fid = instance.get("id")
+              if fid in seen_ids:
+                  errors.append(f"{path}: duplicate fixture id '{fid}' (already in {seen_ids[fid]})")
+              elif fid:
+                  seen_ids[fid] = path
+
+              # Verify filename prefix matches fixture ID
+              basename = path.rsplit("/", 1)[-1]
+              if fid and not basename.startswith(f"{fid}-"):
+                  errors.append(f"{path}: filename must start with '{fid}-'")
+
+          if errors:
+              print("Conformance fixture validation failed:", file=sys.stderr)
+              for e in errors:
+                  print(f"  - {e}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Validated {len(fixture_files)} conformance fixtures against {schema_path} successfully.")
+          PY
