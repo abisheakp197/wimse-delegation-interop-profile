@@ -9,6 +9,7 @@
     "action",
     "decision",
     "signer_id",
+    "profile",
     "receiver_observation",
     "merkle_root"
   ],
@@ -17,6 +18,10 @@
     "schema": {
       "const": "nti.receipt.pq/4",
       "description": "Receipt format identifier. Optional, so that the six core fields are usable without it."
+    },
+    "profile": {
+      "const": "nti.wimse.interop/1",
+      "description": "Profile discriminator, required here. A verifier dispatches on this value: 'nti.wimse.interop/1' means the WIMSE projection with receiver_observation; a receipt without it is a base nti.receipt.pq/4 artifact carrying observed_status and must be verified under those rules. A verifier MUST NOT infer the profile from the presence or absence of field names, because that lets a producer choose the weaker rule set by renaming a field."
     },
     "receipt_id": {
       "type": "string",
@@ -67,7 +72,7 @@
     },
     "receiver_observation": {
       "type": "object",
-      "required": ["arrivals", "recorded_at"],
+      "required": ["arrivals", "recorded_at", "observed_through", "receipt_id", "attempt_id"],
       "additionalProperties": false,
       "description": "What the protected receiver itself observed. Required: a receipt without it cannot support a zero-arrival assertion, and a harness must answer INCONCLUSIVE rather than pass.",
       "properties": {
@@ -79,7 +84,39 @@
         "recorded_at": {
           "type": "string",
           "format": "date-time",
-          "description": "When the receiver recorded the observation, RFC 3339."
+          "description": "When the receiver recorded the observation, RFC 3339. This is the check time, not the time a revocation took effect."
+        },
+        "observed_through": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Instant up to which this observation is complete. A zero-arrival assertion covers only the interval ending here; a harness MUST answer INCONCLUSIVE when that interval does not cover the whole submission."
+        },
+        "submission_sealed": {
+          "type": "boolean",
+          "default": false,
+          "description": "True only when the receiver has closed the submission and no further attempt can be attributed to it. Absent or false means the submission is still open, so a zero-arrival assertion is provisional."
+        },
+        "receipt_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "The receipt this observation belongs to. Binds the receiver's record to one receipt, so an observation cannot be re-attached to a different receipt."
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Receiver-side identifier for the submission attempt. Distinct per retry even when the capability token, proof or grant is shared, which is what separates a retry from a replay."
+        },
+        "log_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of the receiver's append-only log. Two observations carrying the same log_id come from the same vantage point and can be compared as a sequence."
+        },
+        "revoked_at": {
+          "oneOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ],
+          "description": "When the revocation took effect, or null when nothing was revoked. Distinct from recorded_at: a check at 09:00 can report a revocation effective at 08:55, and retroactive adjudication needs both instants."
         },
         "observation_id": {
           "type": "string",
