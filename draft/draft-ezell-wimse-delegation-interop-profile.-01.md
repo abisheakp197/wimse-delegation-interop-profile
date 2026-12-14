@@ -40,11 +40,12 @@ normative:
   RFC9396:
   RFC9449:
   RFC9457:
+  RFC9728:
   I-D.asor-wimse-agent-delegation-chain:
   MCP:
-    title: "Model Context Protocol Specification (Revision 2025-03-26)"
-    target: https://modelcontextprotocol.io/specification/2025-03-26
-    date: 2025-03-26
+    title: "Model Context Protocol Specification (Revision 2026-07-28)"
+    target: https://modelcontextprotocol.io/specification/2026-07-28
+    date: 2026-07-28
   A2A:
     title: "Agent2Agent (A2A) Protocol Specification v1.0.0"
     target: https://a2a-protocol.org/v1.0.0/specification/
@@ -56,6 +57,7 @@ informative:
   I-D.ietf-oauth-status-list:
   I-D.ietf-oauth-identity-chaining:
   I-D.ietf-wimse-identifier:
+  I-D.molas-agent-principal-refs:
   EMILIA:
     title: "EMILIA Protocol: Execution Management, Idempotency, and Lifecycle Interoperability for Agents"
     author:
@@ -226,11 +228,11 @@ Caching OAuth Token Status Lists ({{I-D.ietf-oauth-status-list}}) allows multi-h
 
 This version of the profile defines bindings exclusively for **HTTP-based transports** so that {{RFC9449}} DPoP proofs (which require an HTTP method and target URI) and {{sec-wire-errors}} HTTP error semantics apply uniformly. Non-HTTP transports -- specifically MCP `stdio` and A2A gRPC -- are out of scope for this profile and require a separate non-HTTP proof-of-possession binding.
 
-## Model Context Protocol (MCP Revision `2025-03-26`, Streamable HTTP) {#sec-mcp}
+## Model Context Protocol (MCP Revision `2026-07-28`, Streamable HTTP) {#sec-mcp}
 
-Because the baseline {{MCP}} authorization specification defaults to `Authorization: Bearer`, this profile extends MCP Streamable HTTP for DPoP-aware clients:
+Because the baseline {{MCP}} authorization specification defaults to `Authorization: Bearer`, this profile extends MCP Streamable HTTP for DPoP-aware clients using {{RFC9728}} Protected Resource Metadata:
 
-- **Authorization Server and Resource Server Requirements** -- Consistent with {{RFC9449}}, the issuing Delegation Authority (Authorization Server) MUST publish `dpop_signing_alg_values_supported` in its OAuth Authorization Server Metadata and MUST include `ES256` in that list. At the resource-server boundary, the MCP server or Pre-Execution Policy Gate MUST accept `ES256` for DPoP proof verification and MUST signal its DPoP requirement by returning HTTP `401 Unauthorized` with a `WWW-Authenticate: DPoP algs="..."` challenge header ({{RFC9449}}) that includes `ES256` when rejecting an unauthenticated or Bearer-only request.
+- **Authorization Server and Resource Server Metadata** -- Consistent with {{RFC9449}}, the issuing Delegation Authority (Authorization Server) MUST publish `dpop_signing_alg_values_supported` in its OAuth Authorization Server Metadata and MUST include `ES256` in that list. At the resource-server boundary, the MCP server or Pre-Execution Policy Gate MUST publish RFC 9728 Protected Resource Metadata ({{RFC9728}}) advertising `dpop_signing_alg_values_supported` (including `ES256`) and `dpop_bound_access_tokens_required`, MUST accept `ES256` for DPoP proof verification, and MUST return HTTP `401 Unauthorized` with a `WWW-Authenticate: DPoP ...` challenge header ({{RFC9449}}) including `resource_metadata` and `algs` (including `ES256`) when rejecting an unauthenticated or Bearer-only request.
 - **Client Algorithm Choice** -- DPoP-aware MCP clients implementing this profile MUST support `ES256` and MUST use `ES256` by default when requesting a DPoP-bound delegation token prior to obtaining the Resource Server's `algs` list. Once the Resource Server's `WWW-Authenticate: DPoP algs="..."` list is known, the client MUST verify that `ES256` is present in that list and compute the intersection with the Authorization Server's `dpop_signing_alg_values_supported` metadata. If `ES256` is omitted from the Resource Server's `algs` list (even if another mutually supported algorithm appears in both lists) or the intersection is empty, the client MUST treat the configuration as non-conforming, fail closed, MUST NOT obtain a token, and -- if a default `ES256` token was already obtained -- MUST NOT present that token and MUST discard it. Otherwise, the client MUST select a signing algorithm from that intersection. Ordinary Bearer-only MCP OAuth clients are not expected to interoperate with this profile extension and will fail closed at the gate.
 - **Token and Key Continuity** -- Consistent with {{RFC9449}}, a DPoP-bound delegation token is bound to a specific public key (represented by its JWK thumbprint in `cnf.jkt`), not to a signing algorithm. Once `DT_n` is issued, the client MUST continue to use the public key whose JWK thumbprint matches `DT_n.cnf.jkt` for all DPoP proofs presented with that token. If a client already obtained an `ES256` token before seeing the Resource Server's `algs` list, it continues using that bound key; if switching algorithms requires changing to a different key, the client MUST obtain a new delegation token bound to the new key before presenting it to the gate.
 - **Request Carriage** -- DPoP-aware clients invoking an MCP server over Streamable HTTP through a Pre-Execution Policy Gate MUST carry:
@@ -268,7 +270,8 @@ Because a single delegation chain (`DT_0 ... DT_n`) may be legitimately exercise
                  ))
    ~~~
 
-   Where `octets(s)` is the byte length of the UTF-8 encoding of string `s`. Because `DT_n` commits cryptographically to `DT_{n-1}` via `par_hash` (and transitively to `DT_0`), committing to `leaf_digest` alongside `DT_0.iss` and `DT_n.iss` uniquely identifies the entire chain and leaf grant even when child issuers differ.
+Where `octets(s)` is the byte length of the UTF-8 encoding of string `s`. Because `DT_n` commits cryptographically to `DT_{n-1}` via `par_hash` (and transitively to `DT_0`), committing to `leaf_digest` alongside `DT_0.iss` and `DT_n.iss` uniquely identifies the entire chain and leaf grant even when child issuers differ. To limit cross-chain correlation across intermediate policy gates, A2A hops, and receiving runtimes, the root delegation token's subject (`DT_0.sub`) MAY use a chain-scoped reference resolvable only by the `DT_0` issuer (see {{I-D.molas-agent-principal-refs}}). Any such reference MUST still satisfy tenant or domain scoping configured for the issuer under {{sec-tda-config}}, preserve byte-for-byte `sub` equality across all derived tokens in the chain (`DT_i.sub == DT_0.sub`) under {{sec-monotonic}}, and enforce redelegation restrictions under `NEG-04`.
+
 2. **Invocation Identifier (`invocation_id`)** -- A unique per-request identifier (e.g., UUIDv7) generated at `T=0` by the Pre-Execution Policy Gate. Pairing `chain_id` with `invocation_id` ensures that repeated calls under the same grant share a common `chain_id` while each `gate_decision` pairs unambiguously 1-to-1 with its corresponding `execution_outcome`.
 
 ## Paired Audit Records, Envelope, and Tamper-Evidence {#sec-audit-records}
@@ -359,7 +362,8 @@ This document makes no request of IANA. If {{I-D.gilda-audit-agent-audit-record}
 - Added Mikhail Sergeev as co-author and expanded the conformance matrix to cover positive cases (`POS-01` through `POS-04`) and negative/edge cases (`NEG-01` through `NEG-13`).
 - Refined single-use grant lifecycle semantics ({{sec-single-use}}) by decoupling grant redemption from side-effect tracking and separating confirmed replay (`NEG-10a`, HTTP `403`, `grant-replayed`), post-dispatch lost-response retries (`NEG-10b`, HTTP `409`/`503`, `operation-in-flight` / `action-in-flight`), and pre-dispatch worker halt reconciliation (`NEG-10c`), incorporating recovery patterns from {{EMILIA}}.
 - Added fail-closed handling for unenforceable aggregate constraints (`NEG-13`, HTTP `503`, `outcome_class: "could_not_verify"`, `reason_code: "unenforceable_constraint"`).
-- Clarified confirmed revocation across all delegation hops (root, intermediate, or refreshed leaf) returning HTTP `401` with DPoP `invalid_token` challenges without hop disclosure (`NEG-11`), defined inclusive cache-age measurement `[0, max_status_age]` (`299s`/`300s` eligible vs. `301s` stale, `POS-04` and `NEG-12`), and established the multi-path receiver zero-arrival observation rule ({{sec-neg-matrix}}).
+- Clarified confirmed revocation across all delegation hops (root, intermediate, or refreshed leaf) returning HTTP 401 with DPoP invalid_token challenges without hop disclosure (NEG-11), defined inclusive cache-age measurement [0, max_status_age] (299s/300s eligible vs. 301s stale, POS-04 and NEG-12), and established the multi-path receiver zero-arrival observation rule ({{sec-neg-matrix}}).
+- Added support in {{sec-ids}} for chain-scoped, issuer-resolvable DT_0.sub principal references ({{I-D.molas-agent-principal-refs}}) while preserving {{sec-tda-config}} constraints, DT_i.sub == DT_0.sub invariance under {{sec-monotonic}}, and NEG-04 redelegation enforcement, and updated {{sec-mcp}} to MCP revision 2026-07-28 with {{RFC9728}} Protected Resource Metadata (dpop_signing_alg_values_supported, dpop_bound_access_tokens_required, and resource_metadata on 401 DPoP challenges).
 
 # Implementation Status {#app-impl}
 
