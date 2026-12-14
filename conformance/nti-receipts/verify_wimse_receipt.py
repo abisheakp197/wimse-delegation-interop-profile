@@ -46,6 +46,7 @@ LEAF_PREFIX = "nti-s5-leaf-v1:"
 NODE_PREFIX = "nti-s5-node-v1:"
 
 PASS, FAIL, INCONCLUSIVE = "PASS", "FAIL", "INCONCLUSIVE"
+PROFILE = "nti.wimse.interop/1"
 EXIT = {PASS: 0, FAIL: 1, INCONCLUSIVE: 2}
 
 
@@ -85,10 +86,28 @@ def load_key(path: str) -> bytes:
 
 
 def verify(receipt: dict, pk: bytes, schema_path: str | None) -> dict:
-    """Return a result dict. Order matters: structure, then signature, then root, then semantics."""
+    """Return a result dict. Order matters: profile, structure, signature, root, semantics."""
     from dilithium_py.ml_dsa import ML_DSA_87
 
     result: dict = {"receipt_id": receipt.get("receipt_id"), "checks": {}}
+
+    # Dispatch on the discriminator, never on field names. An artifact that does
+    # not declare this profile is out of scope, and saying so is not a failure.
+    profile = receipt.get("profile")
+    if profile != PROFILE:
+        result["profile"] = profile
+        result["verdict"] = INCONCLUSIVE
+        if profile is None and "observed_status" in receipt:
+            result["reason"] = (
+                "base nti.receipt.pq/4 receipt: no profile discriminator, carries observed_status. "
+                "Out of scope for this verifier; adjudicate it under the observed_status rules."
+            )
+        elif profile is None:
+            result["reason"] = "no profile discriminator: the receipt does not say which rule set applies"
+        else:
+            result["reason"] = f"unrecognised profile {profile!r}: refusing to fall back to base rules"
+        return result
+    result["checks"]["profile"] = "OK"
 
     if schema_path:
         from jsonschema import Draft202012Validator

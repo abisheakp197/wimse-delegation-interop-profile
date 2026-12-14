@@ -132,6 +132,10 @@ escape the zero-arrival rule entirely.
 If `profile` is present but not recognised, the answer is `INCONCLUSIVE`, not a
 fallback to base rules.
 
+Passing one of the four base `/4` receipts to this verifier returns
+`INCONCLUSIVE` with an out-of-scope reason and exit `2`. It does not crash and
+it does not adjudicate the receipt under the wrong rule set.
+
 ## Negative controls
 
 Run against this revision, each must not pass:
