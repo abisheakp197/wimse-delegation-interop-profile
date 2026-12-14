@@ -302,6 +302,23 @@ Implementations claiming conformance with this profile MUST pass both baseline p
 | `POS-04` | **Inclusive Revocation Cache Boundary:** Cached revocation status evaluated at age `299s` and `300s` (for `max_status_age = 300s`) remains eligible and succeeds without triggering stale-status fail-closed rejection. | `allow` (200) | `authorized` |
 {: #tab-positive title="Positive Conformance Test Matrix"}
 
+**POS-03 companion control (reconciliation answer binding).**
+Start with an unsettled action and two recorded, read-only reconciliation
+calls to the same provider. Their request bodies differ only in request
+identifier. Retain an authenticated reference to each expected call
+independently of the answers. Verify that each signed answer names
+its own call and carries the same valid receipt for the original effect.
+
+On an offline copy, exchange the complete signed answers while keeping
+the requests fixed. Both signatures and the effect receipt still verify.
+The consumer rejects both associations because each protected reference
+identifies the other call. A missing or unauthenticated reference leaves
+the association unverified. Neither result supplies confirmation for
+that call. Without other authoritative confirmation the action remains
+unresolved and is not dispatched again. Restoring the correct answers
+allows a single transition to `COMMITTED`. Check for additional dispatches
+separately using evidence of execution attempts.
+
 ## Negative and Edge-Case Conformance Matrix {#sec-neg-matrix}
 
 For every denied request in {{tab-conformance}}, the Pre-Execution Policy Gate MUST satisfy three observable assertions:
