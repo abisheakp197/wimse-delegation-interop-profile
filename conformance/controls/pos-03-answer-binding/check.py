@@ -8,7 +8,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 HERE = Path(__file__).parent
-FIXTURE = "6d769307f58d3877d56ec3ffbec7a54c56013d7536ac1834947fbf51c559b095"
+FIXTURE = "5b104964d20f3ff8c018143714d063ab319470ff6001210a5f0f73654b0b1a15"
 EFFECT = "727904c899ea2fe461ceab6c8e1fd8b2e453d1700703613bde0ebb22768ae2bb"
 
 
@@ -129,6 +129,10 @@ def check(data):
     crossed = [[slot, "refuted", "different_call", f, f] for slot in "RS"]
     expected = {
         "original": [r, s],
+        "reverse_intact": [
+            ["S", "supported", "confirmed", f, c],
+            ["R", "supported", "confirmed", c, c],
+        ],
         "exchange": crossed,
         "absent_packet": [["R", "unverified", "missing_request", f, f]],
         "moved_packet": [["R", "unverified", "invalid_slot", f, f]],

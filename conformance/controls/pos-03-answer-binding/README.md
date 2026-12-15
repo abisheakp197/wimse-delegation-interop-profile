@@ -38,11 +38,16 @@ starts from the same IN_FLIGHT snapshot.
 | View | Expected observation |
 | --- | --- |
 | original | Two supported pairings, one commitment. |
+| reverse_intact | Process the intact pairs in order S, R. S moves the action to COMMITTED. R also matches and leaves the cached effect digest unchanged. |
 | exchange | Move intact answers only. Both signatures and E remain valid. Both pairings are refuted. No commitment. |
 | absent_packet, moved_packet, absent_reference | Unverified for three distinct reasons. |
 | bad_signature | Unverified with invalid evidence. This cannot pass as a swap. |
 | restore | The first two associations remain refuted. Correct answers then allow one commitment. |
 | late_mismatch | A late mismatched answer cannot reopen the committed action. |
+
+In [Andrii Akhtanin's comparison](https://github.com/webMethodMan/wimse-delegation-interop-profile/pull/4#issuecomment-7729748562),
+`reverse_intact` and `exchange` present the same signed answers in the
+same order (S, R). Only `reverse_intact` preserves both pairings.
 
 An effect may have occurred even if a pairing is refuted. No other
 authoritative confirmation is available to the consumer in this model.
