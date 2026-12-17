@@ -6,7 +6,7 @@
   const links = [
     {
       label: "Ezell Applied Intelligence",
-      href: "https://www.webmethodman.com/ezell-applied-intelligence",
+      href: "https://www.webmethodman.com/p/ezell-applied-intelligence",
       key: "brand",
       iconSrc: "../shared/EAI-logo-lt-trans.png",
     },
