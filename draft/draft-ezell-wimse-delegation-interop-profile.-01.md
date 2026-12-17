@@ -359,6 +359,22 @@ For every denied request in {{tab-conformance}}, the Pre-Execution Policy Gate M
 2. **Expected HTTP Wire Response Class** -- The caller receives HTTP `401` / `403` for `policy` failures, HTTP `409` / `503` (or `403` after authoritative non-execution abort) for in-flight recovery holds, or HTTP `503` for `availability` and `could_not_verify` failures per {{sec-wire-errors}}.
 3. **Audit Emission** -- A Gate Decision Record with the expected `decision`, `outcome_class`, and exact `reason_code` is emitted.
 
+#### Recomputable Zero-Arrival Evidence (`receiver_observation`) {#sec-receiver-obs}
+
+To make zero-arrival claims on denied or pre-admission-blocked requests auditable and recomputable rather than relying on unverified assumptions, conformance harnesses and schema records SHOULD bind a structured `receiver_observation` object per negative test run:
+
+- `receiver_id` (or target service URI) -- Identifies the protected receiver ingress evaluated by the assertion.
+- `required_paths` and `observed_paths` -- Enumerates the complete set of in-scope ingress, retry, and store-and-forward paths (`required_paths`) versus the paths actually covered by harness observation (`observed_paths`).
+- `denied_at_unix` and `reason_code` -- Records the denial timestamp and normalized profile `reason_code` (without coercing unmapped external codes into a known denial reason).
+- `observation_deadline_unix` -- Defines the end of the observation window through which arrivals are evaluated.
+- `arrival_log_digest` -- Provides a cryptographic digest or hash-chained log reference over observed receiver arrivals (noting that log integrity alone does not prove arrival-set completeness).
+
+Harnesses MUST evaluate `receiver_observation` into one of three distinct outcome states:
+
+- `refuted` -- One or more attributable arrivals are observed on any in-scope path through `observation_deadline_unix`.
+- `supported` -- Zero attributable arrivals are observed across all paths in `required_paths` (`observed_paths` covers all in-scope paths) through `observation_deadline_unix`.
+- `unverified` -- Zero arrivals are observed on the covered paths, but path coverage is incomplete (one or more required paths were omitted or unobserved before `observation_deadline_unix`, or required timing/log-completeness evidence is absent). Partial path coverage MUST NOT be reported as `supported`.
+
 | ID | Scenario and Adversarial or Operational Condition | Class (HTTP) | `reason_code` |
 | :--- | :--- | :--- | :--- |
 | `NEG-01` | **Non-Monotonic Scope Escalation:** Hop 1 presents a validly signed `DT_1` widening `resource` (`org/project-alpha/docs` to `org/project-alpha/secrets`) or `action` (`repo:read` to `repo:write`) relative to `DT_0`. | `policy` (403) | `scope_escalation` |
@@ -369,6 +385,7 @@ For every denied request in {{tab-conformance}}, the Pre-Execution Policy Gate M
 | `NEG-06` | **Missing or Mismatched `cnf` Proof / DPoP Invalid:** Valid delegation chain is presented without a matching DPoP ({{RFC9449}}) holder proof bound to `DT_n.cnf`, or with mismatched `htm` / `htu` / DPoP `jti` replay. | `policy` (401) | `cnf_invalid` |
 | `NEG-07` | **DPoP `ath` Hash Mismatch:** Valid DPoP proof bound to `DT_n.cnf` carries an `ath` claim that does not match the base64url SHA-256 digest of `DT_n`. | `policy` (401) | `dpop_ath_mismatch` |
 | `NEG-08` | **Untrusted Issuer or Invalid Signature:** Any token `DT_i` is signed by an untrusted issuer, a Workload Identity key rather than a registered TDA key, an unapproved `alg`, or fails signature verification. | `policy` (401) | `untrusted_issuer` |
+| `NEG-08a` | **Synchronous Status `503` Then Fresh DPoP Proof `P2` Retry:** Gate validates DPoP proof `P1` (recording `P1.jti` in the DPoP replay cache), encounters a synchronous status-check outage returning HTTP `503` with zero downstream calls and `leaf.jti` remaining `UNSEEN` (replaying `P1` fails with `401`). Retrying before `exp` with a fresh DPoP proof `P2` passes recovered status and transitions `leaf.jti` (`UNSEEN -> IN_FLIGHT -> COMMITTED`) with at most one downstream call (`200`). | `availability` (503) then `allow` (200) | `revocation_stale` then `authorized` |
 | `NEG-09` | **Expired or Premature Grant (`exp` / `nbf`):** Any token `DT_i` is evaluated outside its `[nbf, exp)` validity window beyond configured clock-skew tolerance, or violates `DT_i.exp <= DT_{i-1}.exp`. | `policy` (401) | `token_expired` |
 | `NEG-10a` | **Confirmed Single-Use `jti` Replay:** A single-use leaf grant `DT_n` whose `jti` is already `COMMITTED` is replayed outside an authorized recovery context (`urn:ietf:params:wimse:error:grant-replayed`). | `policy` (403) | `grant_replayed` |
 | `NEG-10b` | **Post-Dispatch Lost-Response Retry:** Worker 1 invokes the downstream provider and drops its response before recording; Worker 2 retries with the original `request_id` (`operation-in-flight`) and then a new `request_id` (`action-in-flight`) while the outcome is unknown, yielding zero duplicate executions. | `policy` (409 / 503) | `operation_in_flight` / `action_in_flight` |
@@ -377,6 +394,7 @@ For every denied request in {{tab-conformance}}, the Pre-Execution Policy Gate M
 | `NEG-12` | **Stale or Unreachable Revocation Status:** Cached status list age measured from last successful resolution exceeds inclusive `max_status_age` (e.g., `301s` vs. `300s` limit) and refresh fails or times out. | `availability` (503) | `revocation_stale` |
 | `NEG-13` | **Unenforceable Aggregate Constraint:** An offline or stateless gate receives a chain carrying an aggregate limit (such as `max_subtree`) that it cannot enforce without shared accounting (`urn:ietf:params:wimse:error:unenforceable-constraint`). | `could_not_verify` (503) | `unenforceable_constraint` |
 {: #tab-conformance title="Mandatory Negative and Edge-Case Conformance Test Matrix"}
+*Note on `NEG-08a` Retry Semantics* -- The `503` pre-admission failure followed by retry with a fresh DPoP proof `P2` aligns with the principal-binding retry and replay-cache separation behavior in Section 8.1.3 of `draft-bu-agentproto-security-principal-binding-09`. Test traces for `NEG-08a` SHOULD assert that replaying `P1` does not advance status-lookup or execution counters while a valid `P2` retry prior to `exp` completes with at most a single downstream dispatch.
 
 # Security Considerations {#sec-security}
 
