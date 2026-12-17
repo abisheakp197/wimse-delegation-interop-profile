@@ -202,6 +202,14 @@ When a leaf grant `DT_n` is designated as single-use (for example, for high-impa
 - **`COMMITTED`** -- Entered atomically once the downstream operation completes, recording the commitment state and a deterministic outcome digest (and, where safe for idempotent response recovery, a cached outcome status or receipt reference).
 - **`ABORTED`** -- Entered when pre-commit failure or authoritative provider non-execution is confirmed, preventing duplicate execution while requiring fresh authorization for single-use grants.
 
+### Reservation Preconditions for `ABORTED` Transitions
+
+A reservation or delegation grant (`jti`) MUST NOT transition to `ABORTED` unless its lifecycle state and prior admission preconditions are satisfied:
+
+- **Active or Unsettled Precondition** -- Only a grant currently in `IN_FLIGHT` (or an eligible pre-commit reservation state prior to final `COMMITTED` settlement) MAY transition to `ABORTED`. A grant already in `COMMITTED` is terminal and MUST NOT be moved to `ABORTED`; a grant already in `ABORTED` remains `ABORTED` idempotently without re-triggering side effects.
+- **Prior Admission and Binding Check** -- An abort transition MUST bind to the same grant identifier (`jti`), chain/parent reference, and audience/scope context as the original reservation or `IN_FLIGHT` admission. Unmatched or unauthenticated abort assertions MUST be rejected (fail-closed) rather than silently altering reservation state.
+- **No Side-Effect Claim Without Evidence** -- Transitioning a reservation to `ABORTED` records that the reservation or attempted action did not commit under that grant; it does not by itself prove zero receiver arrivals or absence of external execution unless paired with verified execution and receiver-observation evidence under Section 7.
+
 To prevent unauthenticated state enumeration, single-use lifecycle states MUST only be evaluated and disclosed after cryptographic signature and `DT_n.cnf` holder verification succeed. Implementations MUST differentiate between confirmed replay, post-dispatch lost-response retries, and pre-dispatch worker halts:
 
 1. **Confirmed Replay (`NEG-10a`)** -- If `DT_n.jti` is already in the `COMMITTED` state and the request is a replay outside an authorized recovery context (or targets a non-replayable operation), the gate MUST fail closed with HTTP `403 Forbidden`, Problem Details type `urn:ietf:params:wimse:error:grant-replayed`, `outcome_class: "policy"`, and `reason_code: "grant_replayed"`.
