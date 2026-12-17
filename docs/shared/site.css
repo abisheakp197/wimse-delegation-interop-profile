@@ -34,7 +34,7 @@
 }
 
 .site-nav {
-  display: inline;
+  display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;
 }
 
 .site-nav .sep {
@@ -93,7 +93,7 @@
 }
 
 .site-nav-icon-link {
-  display: inline-flex;
+  width: 18px; height: 18px; display: block; border-radius: 3px;
   align-items: center;
   gap: 6px;
   vertical-align: middle;
