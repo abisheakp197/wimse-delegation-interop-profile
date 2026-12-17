@@ -41,7 +41,7 @@ jobs:
           import glob
           import json
           import sys
-          from jsonschema import Draft202012Validator, validators
+          from jsonschema import Draft202012Validator
 
           schema_path = "conformance/schema/fixture.schema.json"
           with open(schema_path, "r", encoding="utf-8") as f:
@@ -78,7 +78,6 @@ jobs:
               elif fid:
                   seen_ids[fid] = path
 
-              # Verify filename prefix matches fixture ID
               basename = path.rsplit("/", 1)[-1]
               if fid and not basename.startswith(f"{fid}-"):
                   errors.append(f"{path}: filename must start with '{fid}-'")
@@ -91,3 +90,28 @@ jobs:
 
           print(f"Validated {len(fixture_files)} conformance fixtures against {schema_path} successfully.")
           PY
+
+  verify-nti-receipts:
+    name: Verify NTI receipts and canonicalization
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Pinned verdicts and exit codes
+        run: |
+          set -euo pipefail
+          RECEIPTS="conformance/nti-receipts/receipts"
+          PUBKEY="conformance/nti-receipts/keys/WIMSE-01-01.pub"
+          SCHEMA="conformance/schema/nti-receipt-schema.json"
+
+          check 0 "WIMSE-EX-01 PASS" --receipt "$RECEIPTS/01-execution-observed.json" --public-key "$PUBKEY" --schema "$SCHEMA"
+          check 2 "Case A INCONCLUSIVE" --receipt "$RECEIPTS/A-zero-arrivals-window-open.json" --public-key "$PUBKEY" --schema "$SCHEMA"
+          check 1 "Case B FAIL" --receipt "$RECEIPTS/B-zero-arrivals-sealed-submission.json" --public-key "$PUBKEY" --schema "$SCHEMA"
+          check 1 "A/B pair distinguished" --pair "$RECEIPTS/WIMSE-A-zero-arrivals-window-open.json" "$RECEIPTS/WIMSE-B-zero-arrivals-sealed-submission.json" --public-key "$PUBKEY" --schema "$SCHEMA"
