@@ -4,13 +4,13 @@
   const title = document.body.dataset.title || "WIMSE Toolbox";
 
   const links = [
-    { label: "Toolbox", href: "https://www.webmethodman.com/p/toolbox", key: "toolbox" },
     {
       label: "Ezell Applied Intelligence",
       href: "https://www.webmethodman.com/ezell-applied-intelligence",
       key: "brand",
       iconSrc: "../shared/EAI-logo-lt-trans.png",
     },
+    { label: "Toolbox", href: "https://www.webmethodman.com/p/toolbox", key: "toolbox" },
     { label: "Vector Explorer", href: "../vectors/index.html", key: "vectors" },
     { label: "Header Calculator", href: "../calculator/index.html", key: "calculator" },
     {
