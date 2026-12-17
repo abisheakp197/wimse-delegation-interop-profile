@@ -1,0 +1,42 @@
+name: Sync Conformance Vectors
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "conformance/fixtures/negative/**/*.json"
+      - "conformance/fixtures/positive/**/*.json"
+      - "scripts/build_vectors.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-vectors:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build bundled vectors.json
+        run: python3 scripts/build_vectors.py
+
+      - name: Commit updated vectors.json if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/fixtures/vectors.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(vectors): sync bundled conformance fixtures"
+            git push
+          else
+            echo "No fixture changes detected."
+          fi
