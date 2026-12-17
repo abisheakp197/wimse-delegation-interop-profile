@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           RECEIPTS="conformance/nti-receipts/receipts"
-          PUBKEY="conformance/nti-receipts/keys/WIMSE-01-01.pub"
+          PUBKEY="conformance/nti-receipts/keys/WIMSE-EX-01.pub"
           SCHEMA="conformance/schema/nti-receipt-schema.json"
           VERIFIER="conformance/nti-receipts/verify_wimse_receipt.py"
 
