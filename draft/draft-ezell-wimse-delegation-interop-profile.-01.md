@@ -394,6 +394,7 @@ Harnesses MUST evaluate `receiver_observation` into one of three distinct outcom
 | `NEG-12` | **Stale or Unreachable Revocation Status:** Cached status list age measured from last successful resolution exceeds inclusive `max_status_age` (e.g., `301s` vs. `300s` limit) and refresh fails or times out. | `availability` (503) | `revocation_stale` |
 | `NEG-13` | **Unenforceable Aggregate Constraint:** An offline or stateless gate receives a chain carrying an aggregate limit (such as `max_subtree`) that it cannot enforce without shared accounting (`urn:ietf:params:wimse:error:unenforceable-constraint`). | `could_not_verify` (503) | `unenforceable_constraint` |
 {: #tab-conformance title="Mandatory Negative and Edge-Case Conformance Test Matrix"}
+
 *Note on `NEG-08a` Retry Semantics* -- The `503` pre-admission failure followed by retry with a fresh DPoP proof `P2` aligns with the principal-binding retry and replay-cache separation behavior in Section 8.1.3 of `draft-bu-agentproto-security-principal-binding-09`. Test traces for `NEG-08a` SHOULD assert that replaying `P1` does not advance status-lookup or execution counters while a valid `P2` retry prior to `exp` completes with at most a single downstream dispatch.
 
 # Security Considerations {#sec-security}
@@ -432,6 +433,7 @@ This document makes no request of IANA. If {{I-D.gilda-audit-agent-audit-record}
 - Clarified confirmed revocation across all delegation hops (root, intermediate, or refreshed leaf) returning HTTP 401 with DPoP invalid_token challenges without hop disclosure (NEG-11), defined inclusive cache-age measurement [0, max_status_age] (299s/300s eligible vs. 301s stale, POS-04 and NEG-12), and established the multi-path receiver zero-arrival observation rule ({{sec-neg-matrix}}).
 - Added support in {{sec-ids}} for chain-scoped, issuer-resolvable DT_0.sub principal references ({{I-D.molas-agent-principal-refs}}) while preserving {{sec-tda-config}} constraints, DT_i.sub == DT_0.sub invariance under {{sec-monotonic}}, and NEG-04 redelegation enforcement, and updated {{sec-mcp}} to MCP revision 2026-07-28 with {{RFC9728}} Protected Resource Metadata (dpop_signing_alg_values_supported, dpop_bound_access_tokens_required, and resource_metadata on 401 DPoP challenges).
 - Added reservation preconditions for `ABORTED` transitions in {{sec-single-use}}, `WIMSE-Delegation-Chain` header size budget, compact reference fallback, and HTTP `431` fail-closed handling in {{sec-header-budget}}, and MCP Streamable HTTP `GET` SSE `Last-Event-ID` reconnect isolation from single-use grant `jti` redemption in {{sec-mcp-sse}}.
+- Added the `receiver_observation` evidence fields and `refuted` / `supported` / `unverified` outcome rules ({{sec-receiver-obs}}) and the synchronous status `503` to fresh DPoP proof `P2` retry conformance case (`NEG-08a`) in {{sec-neg-matrix}}.
 
 # Implementation Status {#app-impl}
 
