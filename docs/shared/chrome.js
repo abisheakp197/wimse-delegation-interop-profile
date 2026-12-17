@@ -9,7 +9,7 @@
       label: "Ezell Applied Intelligence",
       href: "https://www.webmethodman.com/ezell-applied-intelligence",
       key: "brand",
-      iconSrc: "../shared/EAI-logo-navy.jpeg",
+      iconSrc: "../shared/EAI-logo-lt-trans.png",
     },
     { label: "Vector Explorer", href: "../vectors/index.html", key: "vectors" },
     { label: "Header Calculator", href: "../calculator/index.html", key: "calculator" },
