@@ -194,6 +194,14 @@ Across all HTTP transport bindings defined in {{sec-bindings}}, caller-facing wi
 - **Availability Failures (`outcome_class: "availability"`)** -- When a request is rejected fail-closed due to an infrastructure outage (such as an unreachable revocation status endpoint or expired status cache), the gate MUST return HTTP `503 Service Unavailable` with an {{RFC9457}} Problem Details body (and MAY include a `Retry-After` header) rather than misreporting the outage as an authorization failure.
 - **Unverifiable Constraints (`outcome_class: "could_not_verify"`)** -- When an offline or stateless gate encounters an aggregate constraint (such as `max_subtree`) that it cannot verify locally without shared accounting (`NEG-13`), it MUST fail closed with HTTP `503 Service Unavailable` and Problem Details type `urn:ietf:params:wimse:error:unenforceable-constraint`, distinguishing `"denied because unchecked"` from `"denied because invalid"` (`policy`) or `"denied because unreachable"` (`availability`).
 
+### Header Size Budget and Compact Reference Fallback {#sec-header-budget}
+
+Multi-hop `WIMSE-Delegation-Chain` headers grow with delegation depth and may exceed intermediate HTTP proxy, load balancer, or origin server field-size limits (commonly 8 KiB to 16 KiB across total request headers). To preserve interoperability without silently truncating lineage:
+
+- **Header Budget** -- Implementations SHOULD track the serialized byte length of the `WIMSE-Delegation-Chain` header (and total request header block) prior to dispatch. Deployments operating beyond shallow chains SHOULD enforce an explicit deployment-configured byte budget.
+- **Compact Reference Fallback** -- Where supported by both caller and resource server, a caller whose serialized chain would exceed the configured budget MAY transmit a compact, integrity-bound reference (for example, a digest-addressed chain URI or pre-negotiated reference handle) instead of the inline chain, provided the verifier resolves and cryptographically verifies the full parent-to-leaf chain before authorization. Unresolved, tampered, or expired references MUST fail closed.
+- **HTTP `431` Fail-Closed Handling** -- If a proxy or resource server rejects a request with HTTP `431 Request Header Fields Too Large` because the `WIMSE-Delegation-Chain` header exceeds its limit, the caller MUST NOT strip, truncate, or drop intermediate delegation tokens to retry. Unless an authenticated compact reference fallback is explicitly supported, the caller MUST treat the rejection as a terminal transport failure and surface Problem Details type `urn:ietf:params:wimse:error:chain-too-large` (`outcome_class: "availability"`).
+
 ## Single-Use Grant Lifecycle and Lost-Response Recovery {#sec-single-use}
 
 When a leaf grant `DT_n` is designated as single-use (for example, for high-impact or non-idempotent tool invocations), the Pre-Execution Policy Gate or target resource server MUST decouple grant/permission redemption from side-effect/action tracking (consistent with {{EMILIA}}). Implementations MUST track the grant identifier (`jti`) alongside the discrete action identifier (`action_id`) and transport-level request/operation identifier (`request_id` or `operation_id`) across an atomic three-state lifecycle rather than treating every repeat presentation as an identical replay error:
@@ -247,6 +255,14 @@ Because the baseline {{MCP}} authorization specification defaults to `Authorizat
   - The leaf token and DPoP proof in the HTTP `Authorization: DPoP <DT_n>` and `DPoP: <proof>` headers ({{RFC9449}}).
   - The ordered ancestor chain (`DT_0` through `DT_{n-1}`) in the `WIMSE-Delegation-Chain` HTTP header (comma-separated compact JWS values).
   - When paired audit records ({{sec-audit}}) are being emitted, clients and gates MUST propagate `WIMSE-Chain-Id` and `WIMSE-Invocation-Id` HTTP headers across hops.
+
+### Streamable HTTP DPoP and Single-Use `jti` Handling (`GET` SSE Reconnects vs. `POST`) {#sec-mcp-sse}
+
+Under MCP Streamable HTTP (revision `2026-07-28`), clients open long-lived `GET` Server-Sent Events (SSE) streams (potentially reconnecting with `Last-Event-ID`) separately from `POST` requests carrying tool invocations. Implementations MUST separate transport-level DPoP proof replay tracking from single-use delegation grant redemption:
+
+- **Fresh DPoP Proofs on Reconnect** -- Every `GET` SSE reconnect carrying `Last-Event-ID` MUST present a newly minted DPoP proof with a fresh `jti`, `iat`, `htm` (`GET`), and `htu` matching the SSE endpoint. Resource servers MUST enforce DPoP proof replay protection per HTTP request proof `jti` rather than rejecting reconnects that resume an existing stream.
+- **Isolation from Single-Use Grant `jti`** -- A `GET` SSE reconnect with `Last-Event-ID` is a transport stream resumption, not a new execution of a downstream side effect. It MUST NOT consume, redeem, or trigger a false `jti_replay` (`401`) error against the single-use delegation grant `DT_n.jti` bound to an `IN_FLIGHT` or `COMMITTED` `POST` tool invocation.
+- **Fail-Closed Validation on `POST` Invocations** -- Single-use grant redemption and the atomic `IN_FLIGHT` / `COMMITTED` / `ABORTED` lifecycle defined in {{sec-single-use}} apply strictly to side-effecting `POST` operations. Replaying an already-redeemed `DT_n.jti` on a new `POST` request MUST continue to fail closed per `NEG-10a` / `NEG-10b`.
 
 ## Agent-to-Agent Protocol (A2A v1.0.0, HTTP/JSON-RPC) {#sec-a2a}
 
@@ -376,7 +392,7 @@ Implementations MUST ensure state transitions between `IN_FLIGHT`, `COMMITTED`, 
 
 ## Offline Verification Limits on Subtree Accounting {#sec-sec-offline}
 
-As noted in {{I-D.asor-wimse-agent-delegation-chain}}, constraints such as `max_subtree` aggregate consumption across sibling tokens and cannot be enforced solely via stateless offline inspection. Gates operating offline MUST fail closed with `outcome_class: "could_not_verify"` (`NEG-13`) when encountering aggregate constraints they cannot statefully enforce, preventing silent bypass of spending or rate ceilings while preserving clear audit distinction between policy violations and unverified constraints.
+As noted in {{I-D.asor-wimse-agent-delegation-chain}}, constraints such as `max_subtree` aggregate consumption across sibling tokens cannot be enforced solely via stateless offline inspection. Gates operating offline MUST fail closed with `outcome_class: "could_not_verify"` (`NEG-13`) when encountering aggregate constraints they cannot statefully enforce, preventing silent bypass of spending or rate ceilings while preserving clear audit distinction between policy violations and unverified constraints.
 
 ## Revocation Oracle Resistance and Audit Privacy {#sec-sec-audit}
 
@@ -397,6 +413,7 @@ This document makes no request of IANA. If {{I-D.gilda-audit-agent-audit-record}
 - Added fail-closed handling for unenforceable aggregate constraints (`NEG-13`, HTTP `503`, `outcome_class: "could_not_verify"`, `reason_code: "unenforceable_constraint"`).
 - Clarified confirmed revocation across all delegation hops (root, intermediate, or refreshed leaf) returning HTTP 401 with DPoP invalid_token challenges without hop disclosure (NEG-11), defined inclusive cache-age measurement [0, max_status_age] (299s/300s eligible vs. 301s stale, POS-04 and NEG-12), and established the multi-path receiver zero-arrival observation rule ({{sec-neg-matrix}}).
 - Added support in {{sec-ids}} for chain-scoped, issuer-resolvable DT_0.sub principal references ({{I-D.molas-agent-principal-refs}}) while preserving {{sec-tda-config}} constraints, DT_i.sub == DT_0.sub invariance under {{sec-monotonic}}, and NEG-04 redelegation enforcement, and updated {{sec-mcp}} to MCP revision 2026-07-28 with {{RFC9728}} Protected Resource Metadata (dpop_signing_alg_values_supported, dpop_bound_access_tokens_required, and resource_metadata on 401 DPoP challenges).
+- Added reservation preconditions for `ABORTED` transitions in {{sec-single-use}}, `WIMSE-Delegation-Chain` header size budget, compact reference fallback, and HTTP `431` fail-closed handling in {{sec-header-budget}}, and MCP Streamable HTTP `GET` SSE `Last-Event-ID` reconnect isolation from single-use grant `jti` redemption in {{sec-mcp-sse}}.
 
 # Implementation Status {#app-impl}
 
