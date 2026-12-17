@@ -5,16 +5,42 @@
 
   const links = [
     { label: "Toolbox", href: "https://www.webmethodman.com/p/toolbox", key: "toolbox" },
-    { label: "Ezell Applied Intelligence", href: "https://www.webmethodman.com/", key: "brand" },
+    {
+      label: "Ezell Applied Intelligence",
+      href: "https://www.webmethodman.com/ezell-applied-intelligence",
+      key: "brand",
+      iconSrc: "../shared/EAI-logo-navy.jpeg",
+    },
     { label: "Vector Explorer", href: "../vectors/index.html", key: "vectors" },
     { label: "Header Calculator", href: "../calculator/index.html", key: "calculator" },
-    { label: "GitHub Repo", href: "https://github.com/webMethodMan/wimse-delegation-interop-profile", key: "repo" },
+    {
+      label: "GitHub Repo",
+      href: "https://github.com/webMethodMan/wimse-delegation-interop-profile",
+      key: "repo",
+    },
   ];
 
   const navHtml = links
     .map((l) => {
-      const active = l.key === page || (l.key !== "toolbox" && l.key !== "brand" && l.key !== "repo" && path.includes(`/${l.key}/`));
-      return `<span class="sep">&middot;</span><a href="${l.href}"${active ? ' aria-current="page"' : ""}>${l.label}</a>`;
+      const active =
+        l.key === page ||
+        (l.key !== "toolbox" &&
+          l.key !== "brand" &&
+          l.key !== "repo" &&
+          path.includes(`/${l.key}/`));
+      const currentAttr = active ? ' aria-current="page"' : "";
+
+      if (l.iconSrc) {
+        return (
+          `<span class="sep">&middot;</span>` +
+          `<a href="${l.href}" class="site-nav-icon-link" title="${l.label}"${currentAttr}>` +
+          `<img class="site-nav-icon" src="${l.iconSrc}" alt="${l.label}">` +
+          `<span class="sr-only">${l.label}</span>` +
+          `</a>`
+        );
+      }
+
+      return `<span class="sep">&middot;</span><a href="${l.href}"${currentAttr}>${l.label}</a>`;
     })
     .join("");
 
