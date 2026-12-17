@@ -8,7 +8,7 @@
       label: "Ezell Applied Intelligence",
       href: "https://www.webmethodman.com/p/ezell-applied-intelligence",
       key: "brand",
-      iconSrc: "../shared/EAI-logo-lt-trans.png",
+      iconSrc: "../shared/EAI-logo-t-trans.png",
     },
     { label: "Toolbox", href: "https://www.webmethodman.com/p/toolbox", key: "toolbox" },
     { label: "Vector Explorer", href: "../vectors/index.html", key: "vectors" },
@@ -21,7 +21,7 @@
   ];
 
   const navHtml = links
-    .map((l) => {
+    .map((l, idx) => {
       const active =
         l.key === page ||
         (l.key !== "toolbox" &&
@@ -29,10 +29,11 @@
           l.key !== "repo" &&
           path.includes(`/${l.key}/`));
       const currentAttr = active ? ' aria-current="page"' : "";
+      const sep = idx === 0 ? "" : `<span class="sep">&middot;</span>`;
 
       if (l.iconSrc) {
         return (
-          `<span class="sep">&middot;</span>` +
+          `${sep}` +
           `<a href="${l.href}" class="site-nav-icon-link" title="${l.label}"${currentAttr}>` +
           `<img class="site-nav-icon" src="${l.iconSrc}" alt="${l.label}">` +
           `<span class="sr-only">${l.label}</span>` +
@@ -40,7 +41,7 @@
         );
       }
 
-      return `<span class="sep">&middot;</span><a href="${l.href}"${currentAttr}>${l.label}</a>`;
+      return `${sep}<a href="${l.href}"${currentAttr}>${l.label}</a>`;
     })
     .join("");
 
