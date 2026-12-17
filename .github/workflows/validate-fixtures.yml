@@ -110,6 +110,24 @@ jobs:
           RECEIPTS="conformance/nti-receipts/receipts"
           PUBKEY="conformance/nti-receipts/keys/WIMSE-01-01.pub"
           SCHEMA="conformance/schema/nti-receipt-schema.json"
+          VERIFIER="conformance/nti-receipts/verify_witness_receipt.py"
+
+          check() {
+            local expected="$1"
+            local label="$2"
+            shift 2
+
+            set +e
+            python3 "$VERIFIER" "$@"
+            local actual=$?
+            set -e
+
+            if [ "$actual" -ne "$expected" ]; then
+              echo "FAIL [$label]: expected exit $expected, got $actual" >&2
+              exit 1
+            fi
+            echo "PASS [$label]: exit $actual (expected $expected)"
+          }
 
           check 0 "WIMSE-EX-01 PASS" --receipt "$RECEIPTS/01-execution-observed.json" --public-key "$PUBKEY" --schema "$SCHEMA"
           check 2 "Case A INCONCLUSIVE" --receipt "$RECEIPTS/A-zero-arrivals-window-open.json" --public-key "$PUBKEY" --schema "$SCHEMA"
