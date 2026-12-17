@@ -7,19 +7,23 @@ on:
       - "conformance/fixtures/negative/**/*.json"
       - "conformance/fixtures/positive/**/*.json"
       - "scripts/build_vectors.py"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
-  build-vectors:
+  deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -29,14 +33,11 @@ jobs:
       - name: Build bundled vectors.json
         run: python3 scripts/build_vectors.py
 
-      - name: Commit updated vectors.json if changed
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/fixtures/vectors.json
-          if ! git diff --staged --quiet; then
-            git commit -m "chore(vectors): sync bundled conformance fixtures"
-            git push
-          else
-            echo "No fixture changes detected."
-          fi
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
