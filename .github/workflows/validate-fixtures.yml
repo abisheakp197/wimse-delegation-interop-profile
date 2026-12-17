@@ -91,3 +91,66 @@ jobs:
 
           print(f"Validated {len(fixture_files)} conformance fixtures against {schema_path} successfully.")
           PY
+
+  verify-nti-receipts:
+    name: Verify NTI receipts and canonicalization
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install verifier dependencies
+        run: python -m pip install --upgrade pip jsonschema dilithium-py
+
+      - name: Canonicalization self-test
+        run: python conformance/nti-receipts/verify_wimse_receipt.py --self-test
+
+      - name: Cross-language canonicalization parity
+        run: python conformance/nti-receipts/test_canonicalization.py
+
+      - name: Verifier tests
+        run: python conformance/nti-receipts/test_verifier.py
+
+      - name: Pinned verdicts and exit codes
+        run: |
+          set -u
+          V=conformance/nti-receipts/verify_wimse_receipt.py
+          R=conformance/nti-receipts/receipts
+          K=conformance/nti-receipts/keys/WIMSE-EX-01.pub
+          S=conformance/schema/nti-receipt-schema.json
+          check() {
+            expected=$1; name=$2; shift 2
+            python "$V" "$@" >/dev/null 2>&1
+            got=$?
+            if [ "$got" -ne "$expected" ]; then
+              echo "$name: expected exit $expected, got $got"
+              exit 1
+            fi
+            echo "$name: exit $got (expected $expected)"
+          }
+          check 0 "WIMSE-EX-01 PASS"       --receipt "$R/WIMSE-EX-01-execution-observed.json" --public-key "$K" --schema "$S"
+          check 2 "Case A INCONCLUSIVE"    --receipt "$R/WIMSE-A-zero-arrivals-window-open.json" --public-key "$K" --schema "$S"
+          check 1 "Case B FAIL"            --receipt "$R/WIMSE-B-zero-arrivals-sealed-submission.json" --public-key "$K" --schema "$S"
+          check 1 "A/B pair distinguished" --pair "$R/WIMSE-A-zero-arrivals-window-open.json" "$R/WIMSE-B-zero-arrivals-sealed-submission.json" --public-key "$K" --schema "$S"
+
+      - name: AITB instrument, good case
+        run: python conformance/aitb/nti_instrument.py --fixture good
+
+      - name: AITB instrument, negative control must turn red
+        run: |
+          if python conformance/aitb/nti_instrument.py --fixture bad; then
+            echo "instrument accepted a tampered receipt"
+            exit 1
+          fi
+          echo "negative control turned red as designed"
