@@ -129,7 +129,7 @@ jobs:
             echo "PASS [$label]: exit $actual (expected $expected)"
           }
 
-          check 0 "WIMSE-EX-01 PASS" --receipt "$RECEIPTS/<actual-ex-01-file>.json" --public-key "$PUBKEY" --schema "$SCHEMA"
-          check 2 "Case A INCONCLUSIVE" --receipt "$RECEIPTS/<actual-case-a-file>.json" --public-key "$PUBKEY" --schema "$SCHEMA"
-          check 1 "Case B FAIL" --receipt "$RECEIPTS/<actual-case-b-file>.json" --public-key "$PUBKEY" --schema "$SCHEMA"
-          check 1 "A/B pair distinguished" --pair "$RECEIPTS/<actual-case-a-file>.json" "$RECEIPTS/<actual-case-b-file>.json" --public-key "$PUBKEY" --schema "$SCHEMA"
+          check 0 "WIMSE-EX-01 PASS" --receipt "$RECEIPTS/WIMSE-EX-01-execution-observed.json" --public-key "$PUBKEY" --schema "$SCHEMA"
+          check 2 "Case A INCONCLUSIVE" --receipt "$RECEIPTS/WIMSE-A-zero-arrivals-window-open.json" --public-key "$PUBKEY" --schema "$SCHEMA"
+          check 1 "Case B FAIL" --receipt "$RECEIPTS/WIMSE-B-zero-arrivals-sealed-submission.json" --public-key "$PUBKEY" --schema "$SCHEMA"
+          check 1 "A/B pair distinguished" --pair "$RECEIPTS/WIMSE-A-zero-arrivals-window-open.json" "$RECEIPTS/WIMSE-B-zero-arrivals-sealed-submission.json" --public-key "$PUBKEY" --schema "$SCHEMA"
