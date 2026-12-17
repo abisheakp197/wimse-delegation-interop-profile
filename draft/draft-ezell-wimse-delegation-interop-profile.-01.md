@@ -310,6 +310,31 @@ Implementations claiming conformance with this profile MUST pass both baseline p
 | `POS-04` | **Inclusive Revocation Cache Boundary:** Cached revocation status evaluated at age `299s` and `300s` (for `max_status_age = 300s`) remains eligible and succeeds without triggering stale-status fail-closed rejection. | `allow` (200) | `authorized` |
 {: #tab-positive title="Positive Conformance Test Matrix"}
 
+**POS-03 companion control (reconciliation answer binding).**
+Start with an unsettled action and two recorded, read-only reconciliation
+calls to the same provider. Their request bodies differ only in request
+identifier. Independently of the answers, retain an authenticated
+reference unique to each expected call within scope. Check each signed
+answer against its call record and verify that both answers carry the
+same valid receipt for the original effect.
+
+Replay the two intact request-answer pairs in the original order and
+in reverse order, starting each replay from the same `IN_FLIGHT`
+snapshot. Verify that both associations are supported in each replay.
+The action transitions to `COMMITTED` exactly once, on the first answer.
+The second answer leaves the state and outcome unchanged.
+
+On a fresh offline copy of that snapshot, keep the requests in their
+original order and exchange only the complete signed answers.
+Both signatures and the effect receipt still verify.
+The consumer rejects both associations because each protected reference
+identifies the other call. A missing or unauthenticated reference leaves
+the association unverified. Neither result supplies confirmation for
+that call. Without other authoritative confirmation the action remains
+unresolved and is not dispatched again. Restoring the correct answers
+allows a single transition to `COMMITTED`. Check for additional dispatches
+separately using evidence of execution attempts.
+
 ## Negative and Edge-Case Conformance Matrix {#sec-neg-matrix}
 
 For every denied request in {{tab-conformance}}, the Pre-Execution Policy Gate MUST satisfy three observable assertions:
