@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WIMSE Header Size &amp; Wire-Overhead Calculator</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --navy: #0b192c;
+      --navy-accent: #13294b;
+      --cyan: #38bdf8;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --pass: #059669;
+      --pass-bg: #ecfdf5;
+      --pass-border: #a7f3d0;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --fail: #dc2626;
+      --fail-bg: #fef2f2;
+      --fail-border: #fecaca;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      background-color: var(--navy);
+      color: #ffffff;
+      padding: 1rem 1.25rem;
+      border-bottom: 2px solid var(--cyan);
+    }
+
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .topbar h1 {
+      margin: 0 0 0.25rem 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .topbar-sub {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.5rem;
+    }
+
+    .topbar-sub a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .topbar-sub a:hover {
+      text-decoration: underline;
+    }
+
+    .sep {
+      color: #475569;
+      user-select: none;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1200px;
+      margin: 1.25rem auto 2.5rem;
+      padding: 0 1.25rem;
+    }
+
+    /* Mode Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.25rem;
+      margin-bottom: 1rem;
+      gap: 0.25rem;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 0.45rem 0.9rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: #f1f5f9;
+    }
+
+    .tab-btn.active {
+      background: var(--navy);
+      color: #ffffff;
+    }
+
+    /* Main Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 1rem;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.15rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .card + .card {
+      margin-top: 1rem;
+    }
+
+    .card-title {
+      margin: 0 0 0.85rem 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .card-title-badge {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: var(--muted);
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    /* Form Controls */
+    .field {
+      margin-bottom: 1rem;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.35rem;
+      gap: 0.5rem;
+    }
+
+    label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .field-hint {
+      font-size: 0.75rem;
+      color: var(--subtle);
+      margin-top: 0.25rem;
+    }
+
+    .range-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--navy);
+      cursor: pointer;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      font-family: var(--sans);
+      font-size: 0.875rem;
+      color: var(--text);
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="number"]:focus,
+    input[type="text"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--navy);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .num-compact {
+      width: 82px !important;
+      font-family: var(--mono);
+      text-align: right;
+    }
+
+    .mono-input {
+      font-family: var(--mono) !important;
+      font-size: 0.82rem !important;
+    }
+
+    textarea {
+      min-height: 170px;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    /* Toggles */
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      padding-top: 0.25rem;
+    }
+
+    .toggle-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.55rem;
+      padding: 0.55rem 0.65rem;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .toggle-item input[type="checkbox"] {
+      margin-top: 0.15rem;
+      accent-color: var(--navy);
+      cursor: pointer;
+    }
+
+    .toggle-text {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      display: block;
+    }
+
+    .toggle-sub {
+      font-size: 0.74rem;
+      color: var(--subtle);
+      display: block;
+    }
+
+    /* Paste Mode Actions */
+    .paste-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      background: #f1f5f9;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      background: #e2e8f0;
+    }
+
+    .paste-meta {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .mini-stat {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem 0.6rem;
+    }
+
+    .mini-stat-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--subtle);
+      font-weight: 600;
+    }
+
+    .mini-stat-val {
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 0.1rem;
+    }
+
+    /* KPI Summary */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .paste-meta {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 0.85rem;
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--subtle);
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 0.2rem;
+    }
+
+    .kpi-value.status-pass { color: var(--pass); }
+    .kpi-value.status-warn { color: var(--warn); }
+    .kpi-value.status-fail { color: var(--fail); }
+
+    .kpi-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    /* Gateway Threshold Bars */
+    .gateway-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .gw-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+      background: #ffffff;
+    }
+
+    .gw-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .gw-name {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .gw-right {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.12rem 0.45rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+
+    .pill-pass {
+      color: var(--pass);
+      background: var(--pass-bg);
+      border-color: var(--pass-border);
+    }
+
+    .pill-warn {
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .pill-fail {
+      color: var(--fail);
+      background: var(--fail-bg);
+      border-color: var(--fail-border);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .bar-pass { background-color: var(--pass); }
+    .bar-warn { background-color: var(--warn); }
+    .bar-fail { background-color: var(--fail); }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      text-align: right;
+    }
+
+    th, td {
+      padding: 0.5rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    td {
+      font-family: var(--mono);
+      color: var(--text);
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+      font-family: var(--sans);
+      font-weight: 600;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .row-fixed td {
+      background: #f8fafc;
+      color: var(--muted);
+    }
+
+    .row-total td {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: var(--navy);
+      border-top: 2px solid var(--border-strong);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      color: var(--subtle);
+    }
+
+    .footer a {
+      color: var(--navy);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>WIMSE Header Size &amp; Wire-Overhead Calculator</h1>
+      <p class="topbar-sub">
+        <span>Interactive utility for <code>draft-ezell-wimse-delegation-interop-profile</code></span>
+        <span class="sep">&middot;</span>
+        <a href="https://www.webmethodman.com/p/toolbox">Toolbox</a>
+        <span class="sep">&middot;</span>
+        <a href="../vectors/index.html">Vector Explorer</a>
+        <span class="sep">&middot;</span>
+        <a href="https://github.com/webMethodMan/wimse-delegation-interop-profile" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+      </p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Mode Tabs -->
+    <div class="tabs" role="tablist" aria-label="Calculator Mode">
+      <button type="button" class="tab-btn active" id="tab-estimator" role="tab" aria-selected="true">Estimator Mode</button>
+      <button type="button" class="tab-btn" id="tab-paste" role="tab" aria-selected="false">Exact Paste Mode</button>
+    </div>
+
+    <div class="grid">
+      <!-- Left Column: Inputs -->
+      <div>
+        <!-- Estimator Panel -->
+        <section class="card" id="panel-estimator" role="tabpanel" aria-labelledby="tab-estimator">
+          <h2 class="card-title">
+            <span>Chain &amp; Signature Parameters</span>
+            <span class="card-title-badge">HTTP/1.1 &amp; HTTP/2</span>
+          </h2>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="header-name">Wire Header Name</label>
+            </div>
+            <input type="text" id="header-name" class="mono-input" value="WIMSE-Delegation-Chain" />
+            <div class="field-hint">Includes <code>: </code> separator and trailing <code>\r\n</code> (+4 bytes) in wire calculation.</div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="hop-count-range">Delegation Hop Count</label>
+              <span class="field-hint" id="hop-count-note">3 delegation tokens</span>
+            </div>
+            <div class="range-row">
+              <input type="range" id="hop-count-range" min="1" max="10" step="1" value="3" />
+              <input type="number" id="hop-count-num" class="num-compact" min="1" max="10" step="1" value="3" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="sig-scheme">Signature / Token Scheme</label>
+            </div>
+            <select id="sig-scheme">
+              <option value="86" data-label="ES256 (ECDSA P-256)">ES256 (ECDSA P-256) (~86 chars base64url signature)</option>
+              <option value="86" data-label="Ed25519 (EdDSA)">Ed25519 (EdDSA) (~86 chars base64url signature)</option>
+              <option value="342" data-label="RS256 (RSA-2048)">RS256 (RSA-2048) (~342 chars base64url signature)</option>
+              <option value="3227" data-label="ML-DSA-44 / Dilithium2">ML-DSA-44 / Dilithium2 (~3,227 chars base64url signature)</option>
+              <option value="4412" data-label="ML-DSA-65 / Dilithium3">ML-DSA-65 / Dilithium3 (~4,412 chars base64url signature)</option>
+              <option value="6127" data-label="ML-DSA-87 / Dilithium5">ML-DSA-87 / Dilithium5 (~6,127 chars base64url signature)</option>
+            </select>
+            <div class="field-hint">Post-quantum (ML-DSA) signatures rapidly exceed standard 8 KB–16 KB proxy header limits.</div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="claims-range">Per-Hop Claims Payload Size (bytes)</label>
+              <span class="field-hint">Base64url JWS header + claims</span>
+            </div>
+            <div class="range-row">
+              <input type="range" id="claims-range" min="100" max="2000" step="10" value="320" />
+              <input type="number" id="claims-num" class="num-compact" min="100" max="2000" step="10" value="320" />
+            </div>
+            <div class="field-hint">Represents <code>iss</code>, <code>sub</code>, <code>aud</code>, <code>jti</code>, <code>par_hash</code>, scopes, and delegation constraints.</div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label>Wire Framing &amp; Adjacent Overhead</label>
+            </div>
+            <div class="toggle-list">
+              <label class="toggle-item" for="opt-jws-framing">
+                <input type="checkbox" id="opt-jws-framing" checked />
+                <span>
+                  <span class="toggle-text">Include JWS Compact Serialization Overhead</span>
+                  <span class="toggle-sub">Adds dots (<code>.</code>), protected header wrapper, and chain delimiter per hop (~38 bytes/hop).</span>
+                </span>
+              </label>
+
+              <label class="toggle-item" for="opt-dpop">
+                <input type="checkbox" id="opt-dpop" />
+                <span>
+                  <span class="toggle-text">Include DPoP Proof Header</span>
+                  <span class="toggle-sub">Adds <code>DPoP: </code> header (~480 bytes + selected signature size).</span>
+                </span>
+              </label>
+
+              <label class="toggle-item" for="opt-baseline">
+                <input type="checkbox" id="opt-baseline" />
+                <span>
+                  <span class="toggle-text">Include Baseline HTTP Headers (~600 bytes)</span>
+                  <span class="toggle-sub">Models <code>Host</code>, <code>Authorization</code>, <code>Content-Type</code>, <code>User-Agent</code>, and trace headers.</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Exact Paste Panel -->
+        <section class="card hidden" id="panel-paste" role="tabpanel" aria-labelledby="tab-paste">
+          <h2 class="card-title">
+            <span>Exact Header / JSON Measurement</span>
+            <span class="card-title-badge">TextEncoder UTF-8</span>
+          </h2>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="paste-header-name">Wire Header Name</label>
+            </div>
+            <input type="text" id="paste-header-name" class="mono-input" value="WIMSE-Delegation-Chain" />
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="paste-input">Paste Raw Header Value or JSON Object</label>
+            </div>
+            <textarea id="paste-input" placeholder='Paste a raw WIMSE-Delegation-Chain header value (e.g. eyJhbGciOi... ) or a JSON object to measure exact UTF-8 and Base64url byte length...'></textarea>
+            <div class="paste-actions">
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" id="btn-sample-json">Load Sample JSON</button>
+                <button type="button" class="btn-secondary" id="btn-clear-paste">Clear</button>
+              </div>
+              <label style="font-size:0.76rem; font-weight:600; display:inline-flex; align-items:center; gap:0.35rem; cursor:pointer;">
+                <input type="checkbox" id="paste-use-b64" checked style="accent-color:var(--navy);" />
+                Use Base64url size if JSON
+              </label>
+            </div>
+          </div>
+
+          <div class="paste-meta">
+            <div class="mini-stat">
+              <div class="mini-stat-label">Detected Type</div>
+              <div class="mini-stat-val" id="paste-type">Empty</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label">Raw UTF-8 Bytes</div>
+              <div class="mini-stat-val" id="paste-raw-bytes">0 B</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label">Base64url Est.</div>
+              <div class="mini-stat-val" id="paste-b64-bytes">0 B</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Results -->
+      <div>
+        <!-- KPI & Threshold Bars -->
+        <section class="card">
+          <h2 class="card-title">
+            <span>HTTP 431 Gateway Budget</span>
+            <span class="card-title-badge" id="active-mode-badge">Estimator Mode</span>
+          </h2>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">Total Wire Bytes</div>
+              <div class="kpi-value" id="kpi-total-bytes">0 B</div>
+              <div class="kpi-sub" id="kpi-total-kb">0.00 KB on wire</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" id="kpi-second-label">Per-Hop Average</div>
+              <div class="kpi-value" id="kpi-avg-bytes">0 B</div>
+              <div class="kpi-sub" id="kpi-second-sub">Across 3 hops</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">% of 8 KB Limit</div>
+              <div class="kpi-value" id="kpi-pct-8k">0%</div>
+              <div class="kpi-sub" id="kpi-status-text">Within Nginx/Apache default</div>
+            </div>
+          </div>
+
+          <div class="gateway-list" id="gateway-list">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <!-- Breakdown Table -->
+        <section class="card" id="breakdown-card">
+          <h2 class="card-title">
+            <span>Per-Hop Wire Breakdown</span>
+            <span class="card-title-badge" id="breakdown-badge">Cumulative Bytes</span>
+          </h2>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Claims</th>
+                  <th>Signature</th>
+                  <th>Framing</th>
+                  <th>Cumulative</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-tbody">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <a href="https://www.webmethodman.com/p/toolbox">&larr; Back to webmethodman.com/p/toolbox</a>
+      <span>Zero external dependencies &middot; Runs 100% locally in your browser</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const GATEWAYS = [
+        { name: "Nginx / Apache Default Header Field", limit: 8192, label: "8 KB" },
+        { name: "Envoy / Standard Proxy Default", limit: 16384, label: "16 KB" },
+        { name: "AWS ALB / API Gateway", limit: 32768, label: "32 KB" },
+        { name: "Cloudflare / High-Limit Gateway", limit: 65536, label: "64 KB" }
+      ];
+
+      const BASELINE_HTTP_BYTES = 600;
+      const DPOP_BASE_BYTES = 480;
+      const JWS_FRAMING_PER_HOP = 38; // 2 dots + minimal protected header wrapper + chain delimiter
+
+      const encoder = new TextEncoder();
+
+      // State
+      let currentMode = "estimator";
+
+      // Elements
+      const tabEstimator = document.getElementById("tab-estimator");
+      const tabPaste = document.getElementById("tab-paste");
+      const panelEstimator = document.getElementById("panel-estimator");
+      const panelPaste = document.getElementById("panel-paste");
+      const activeModeBadge = document.getElementById("active-mode-badge");
+      const breakdownCard = document.getElementById("breakdown-card");
+
+      const headerNameInput = document.getElementById("header-name");
+      const hopRange = document.getElementById("hop-count-range");
+      const hopNum = document.getElementById("hop-count-num");
+      const hopNote = document.getElementById("hop-count-note");
+      const sigScheme = document.getElementById("sig-scheme");
+      const claimsRange = document.getElementById("claims-range");
+      const claimsNum = document.getElementById("claims-num");
+      const optJwsFraming = document.getElementById("opt-jws-framing");
+      const optDpop = document.getElementById("opt-dpop");
+      const optBaseline = document.getElementById("opt-baseline");
+
+      const pasteHeaderName = document.getElementById("paste-header-name");
+      const pasteInput = document.getElementById("paste-input");
+      const pasteUseB64 = document.getElementById("paste-use-b64");
+      const btnSampleJson = document.getElementById("btn-sample-json");
+      const btnClearPaste = document.getElementById("btn-clear-paste");
+      const pasteTypeEl = document.getElementById("paste-type");
+      const pasteRawBytesEl = document.getElementById("paste-raw-bytes");
+      const pasteB64BytesEl = document.getElementById("paste-b64-bytes");
+
+      const kpiTotalBytes = document.getElementById("kpi-total-bytes");
+      const kpiTotalKb = document.getElementById("kpi-total-kb");
+      const kpiSecondLabel = document.getElementById("kpi-second-label");
+      const kpiAvgBytes = document.getElementById("kpi-avg-bytes");
+      const kpiSecondSub = document.getElementById("kpi-second-sub");
+      const kpiPct8k = document.getElementById("kpi-pct-8k");
+      const kpiStatusText = document.getElementById("kpi-status-text");
+      const gatewayList = document.getElementById("gateway-list");
+      const breakdownTbody = document.getElementById("breakdown-tbody");
+
+      function fmtBytes(n) {
+        return n.toLocaleString("en-US") + " B";
+      }
+
+      function clamp(val, min, max, fallback) {
+        const parsed = parseInt(val, 10);
+        if (Number.isNaN(parsed)) return fallback;
+        return Math.min(max, Math.max(min, parsed));
+      }
+
+      function byteLengthUtf8(str) {
+        return encoder.encode(str).length;
+      }
+
+      function base64UrlLength(rawByteCount) {
+        // Base64url omits '=' padding: ceil(bytes * 4 / 3)
+        return Math.ceil((rawByteCount * 4) / 3);
+      }
+
+      function getStatus(bytes, limit) {
+        const pct = (bytes / limit) * 100;
+        if (pct > 100) return { key: "fail", label: "FAIL (431)", pct };
+        if (pct > 75) return { key: "warn", label: "WARN", pct };
+        return { key: "pass", label: "PASS", pct };
+      }
+
+      function renderGateways(totalBytes) {
+        gatewayList.innerHTML = GATEWAYS.map((gw) => {
+          const st = getStatus(totalBytes, gw.limit);
+          const width = Math.min(st.pct, 100).toFixed(1);
+          const pctText = st.pct.toFixed(1) + "%";
+          return (
+            '<div class="gw-item">' +
+              '<div class="gw-top">' +
+                '<span class="gw-name">' + gw.name + ' (' + gw.label + ')</span>' +
+                '<span class="gw-right">' +
+                  '<span>' + fmtBytes(totalBytes) + ' / ' + fmtBytes(gw.limit) + ' (' + pctText + ')</span>' +
+                  '<span class="pill pill-' + st.key + '">' + st.label + '</span>' +
+                '</span>' +
+              '</div>' +
+              '<div class="bar-track" role="progressbar" aria-valuenow="' + Math.round(Math.min(st.pct, 100)) + '" aria-valuemin="0" aria-valuemax="100">' +
+                '<div class="bar-fill bar-' + st.key + '" style="width:' + width + '%"></div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+
+        const st8k = getStatus(totalBytes, 8192);
+        kpiPct8k.textContent = st8k.pct.toFixed(1) + "%";
+        kpiPct8k.className = "kpi-value status-" + st8k.key;
+        if (st8k.key === "pass") {
+          kpiStatusText.textContent = "Within Nginx/Apache default";
+        } else if (st8k.key === "warn") {
+          kpiStatusText.textContent = "Approaching 8 KB limit";
+        } else {
+          kpiStatusText.textContent = "Exceeds 8 KB (HTTP 431 risk)";
+        }
+      }
+
+      function updateEstimator() {
+        const name = (headerNameInput.value || "WIMSE-Delegation-Chain").trim();
+        const headerLineOverhead = byteLengthUtf8(name) + 4; // ": " + "\r\n"
+        const hops = clamp(hopNum.value, 1, 10, 3);
+        const sigBytes = parseInt(sigScheme.value, 10) || 86;
+        const claimsBytes = clamp(claimsNum.value, 100, 2000, 320);
+        const framingBytes = optJwsFraming.checked ? JWS_FRAMING_PER_HOP : 0;
+
+        hopNote.textContent = hops + (hops === 1 ? " delegation token" : " delegation tokens");
+
+        let cumulative = headerLineOverhead;
+        let rows = [];
+
+        rows.push(
+          '<tr class="row-fixed">' +
+            '<td>Header Name + CRLF</td>' +
+            '<td>&mdash;</td>' +
+            '<td>&mdash;</td>' +
+            '<td>' + fmtBytes(headerLineOverhead) + '</td>' +
+            '<td>' + fmtBytes(cumulative) + '</td>' +
+          '</tr>'
+        );
+
+        let chainOnlyBytes = 0;
+        for (let i = 1; i <= hops; i++) {
+          const hopTotal = claimsBytes + sigBytes + framingBytes;
+          chainOnlyBytes += hopTotal;
+          cumulative += hopTotal;
+          rows.push(
+            '<tr>' +
+              '<td>Hop ' + i + ' (DT_' + (i - 1) + ')</td>' +
+              '<td>' + fmtBytes(claimsBytes) + '</td>' +
+              '<td>' + fmtBytes(sigBytes) + '</td>' +
+              '<td>' + fmtBytes(framingBytes) + '</td>' +
+              '<td>' + fmtBytes(cumulative) + '</td>' +
+            '</tr>'
+          );
+        }
+
+        if (optDpop.checked) {
+          const dpopTotal = DPOP_BASE_BYTES + sigBytes;
+          cumulative += dpopTotal;
+          rows.push(
+            '<tr class="row-fixed">' +
+              '<td>DPoP Proof Header</td>' +
+              '<td>' + fmtBytes(DPOP_BASE_BYTES) + '</td>' +
+              '<td>' + fmtBytes(sigBytes) + '</td>' +
+              '<td>&mdash;</td>' +
+              '<td>' + fmtBytes(cumulative) + '</td>' +
+            '</tr>'
+          );
+        }
+
+        if (optBaseline.checked) {
+          cumulative += BASELINE_HTTP_BYTES;
+          rows.push(
+            '<tr class="row-fixed">' +
+              '<td>Baseline HTTP Headers</td>' +
+              '<td>' + fmtBytes(BASELINE_HTTP_BYTES) + '</td>' +
+              '<td>&mdash;</td>' +
+              '<td>&mdash;</td>' +
+              '<td>' + fmtBytes(cumulative) + '</td>' +
+            '</tr>'
+          );
+        }
+
+        rows.push(
+          '<tr class="row-total">' +
+            '<td>Total Wire Overhead</td>' +
+            '<td>' + fmtBytes(claimsBytes * hops) + '</td>' +
+            '<td>' + fmtBytes(sigBytes * hops + (optDpop.checked ? sigBytes : 0)) + '</td>' +
+            '<td>' + fmtBytes(headerLineOverhead + framingBytes * hops) + '</td>' +
+            '<td>' + fmtBytes(cumulative) + '</td>' +
+          '</tr>'
+        );
+
+        breakdownTbody.innerHTML = rows.join("");
+
+        const perHopAvg = Math.round(chainOnlyBytes / hops);
+        kpiTotalBytes.textContent = fmtBytes(cumulative);
+        kpiTotalKb.textContent = (cumulative / 1024).toFixed(2) + " KB on wire";
+        kpiSecondLabel.textContent = "Per-Hop Average";
+        kpiAvgBytes.textContent = fmtBytes(perHopAvg);
+        kpiSecondSub.textContent = "Across " + hops + (hops === 1 ? " hop" : " hops") + " (chain only)";
+
+        renderGateways(cumulative);
+      }
+
+      function updatePaste() {
+        const name = (pasteHeaderName.value || "WIMSE-Delegation-Chain").trim();
+        const headerLineOverhead = byteLengthUtf8(name) + 4;
+        const rawText = pasteInput.value;
+        const trimmed = rawText.trim();
+
+        if (!trimmed) {
+          pasteTypeEl.textContent = "Empty";
+          pasteRawBytesEl.textContent = "0 B";
+          pasteB64BytesEl.textContent = "0 B";
+          kpiTotalBytes.textContent = fmtBytes(0);
+          kpiTotalKb.textContent = "0.00 KB on wire";
+          kpiSecondLabel.textContent = "Header Framing";
+          kpiAvgBytes.textContent = fmtBytes(headerLineOverhead);
+          kpiSecondSub.textContent = name + ": ...\\r\\n";
+          renderGateways(0);
+          return;
+        }
+
+        const rawBytes = byteLengthUtf8(rawText);
+        let isJson = false;
+        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+          try {
+            JSON.parse(trimmed);
+            isJson = true;
+          } catch (_) {
+            isJson = false;
+          }
+        }
+
+        const b64Est = isJson ? base64UrlLength(rawBytes) : rawBytes;
+        const effectiveValueBytes = (isJson && pasteUseB64.checked) ? b64Est : rawBytes;
+        const totalWire = headerLineOverhead + effectiveValueBytes;
+
+        pasteTypeEl.textContent = isJson ? "Valid JSON" : "Raw Header";
+        pasteRawBytesEl.textContent = fmtBytes(rawBytes);
+        pasteB64BytesEl.textContent = isJson ? fmtBytes(b64Est) : "N/A";
+
+        kpiTotalBytes.textContent = fmtBytes(totalWire);
+        kpiTotalKb.textContent = (totalWire / 1024).toFixed(2) + " KB on wire";
+        kpiSecondLabel.textContent = "Value Bytes";
+        kpiAvgBytes.textContent = fmtBytes(effectiveValueBytes);
+        kpiSecondSub.textContent = (isJson && pasteUseB64.checked) ? "Base64url estimate + framing" : "Exact UTF-8 + framing";
+
+        renderGateways(totalWire);
+      }
+
+      function render() {
+        if (currentMode === "estimator") {
+          updateEstimator();
+        } else {
+          updatePaste();
+        }
+      }
+
+      function setMode(mode) {
+        currentMode = mode;
+        const isEst = mode === "estimator";
+
+        tabEstimator.classList.toggle("active", isEst);
+        tabEstimator.setAttribute("aria-selected", String(isEst));
+        tabPaste.classList.toggle("active", !isEst);
+        tabPaste.setAttribute("aria-selected", String(!isEst));
+
+        panelEstimator.classList.toggle("hidden", !isEst);
+        panelPaste.classList.toggle("hidden", isEst);
+        breakdownCard.classList.toggle("hidden", !isEst);
+
+        activeModeBadge.textContent = isEst ? "Estimator Mode" : "Exact Paste Mode";
+        render();
+      }
+
+      // Event Listeners
+      tabEstimator.addEventListener("click", () => setMode("estimator"));
+      tabPaste.addEventListener("click", () => setMode("paste"));
+
+      hopRange.addEventListener("input", () => {
+        hopNum.value = hopRange.value;
+        render();
+      });
+      hopNum.addEventListener("input", () => {
+        const v = clamp(hopNum.value, 1, 10, 3);
+        hopRange.value = v;
+        render();
+      });
+
+      claimsRange.addEventListener("input", () => {
+        claimsNum.value = claimsRange.value;
+        render();
+      });
+      claimsNum.addEventListener("input", () => {
+        const v = clamp(claimsNum.value, 100, 2000, 320);
+        claimsRange.value = v;
+        render();
+      });
+
+      [headerNameInput, sigScheme, optJwsFraming, optDpop, optBaseline].forEach((el) => {
+        el.addEventListener("input", render);
+        el.addEventListener("change", render);
+      });
+
+      [pasteHeaderName, pasteInput, pasteUseB64].forEach((el) => {
+        el.addEventListener("input", render);
+        el.addEventListener("change", render);
+      });
+
+      btnSampleJson.addEventListener("click", () => {
+        pasteInput.value = JSON.stringify({
+          typ: "wimse-dt+jwt",
+          alg: "ES256",
+          iss: "https://tda.example.org",
+          sub: "spiffe://prod.example.org/agent/orchestrator",
+          aud: "https://mcp.example.org/tools/invoke",
+          jti: "dt-0195a8f0-9c2d-7b11-a3e1",
+          iat: 1765584000,
+          exp: 1765584300,
+          par_hash: "u3mK8nV2xP9qR1sT4wY6zA0bC5dE7fG",
+          allow_redelegation: true,
+          scopes: ["records:read", "orders:draft"]
+        }, null, 2);
+        render();
+      });
+
+      btnClearPaste.addEventListener("click", () => {
+        pasteInput.value = "";
+        render();
+      });
+
+      // Initial Render
+      render();
+    })();
+  </script>
+</body>
+</html>
