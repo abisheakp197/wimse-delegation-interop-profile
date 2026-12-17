@@ -34,13 +34,24 @@
     header h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
     header p { color: #cbd5e1; font-size: 0.9rem; }
     header a { color: #7dd3fc; text-decoration: none; }
+    header a:hover { text-decoration: underline; }
     .container { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
     .controls {
       display: flex;
       flex-wrap: wrap;
       gap: 0.75rem;
       align-items: center;
-      margin-bottom: 1.25rem;
+      margin-bottom: 0.75rem;
+    }
+    .meta-bar {
+      font-size: 0.82rem;
+      color: var(--slate);
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
     input[type="search"] {
       flex: 1 1 240px;
@@ -74,8 +85,16 @@
       cursor: pointer;
       transition: border-color 0.15s;
     }
-    .card:hover, .card.selected { border-color: var(--navy); box-shadow: 0 2px 6px rgba(11,25,44,0.08); }
-    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
+    .card:hover, .card.selected {
+      border-color: var(--navy);
+      box-shadow: 0 2px 6px rgba(11, 25, 44, 0.08);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.35rem;
+    }
     .badge {
       font-family: ui-monospace, SFMono-Regular, monospace;
       font-size: 0.75rem;
@@ -96,6 +115,17 @@
       top: 1rem;
       align-self: start;
     }
+    .detail-meta {
+      font-size: 0.82rem;
+      color: var(--slate);
+      margin-top: 0.5rem;
+    }
+    .detail-meta code {
+      color: var(--navy);
+      background: #f1f5f9;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
     pre {
       background: var(--navy);
       color: #e2e8f0;
@@ -105,7 +135,7 @@
       font-size: 0.78rem;
       margin: 0.75rem 0;
     }
-    .btn-row { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
     button.action {
       background: var(--navy);
       color: #fff;
@@ -116,6 +146,14 @@
       cursor: pointer;
     }
     button.action.secondary { background: #e2e8f0; color: var(--navy); }
+    footer {
+      max-width: 1120px;
+      margin: 1rem auto 2rem;
+      padding: 0 1.5rem;
+      font-size: 0.82rem;
+      color: var(--slate);
+    }
+    footer a { color: var(--navy); }
   </style>
 </head>
 <body>
@@ -123,6 +161,7 @@
     <h1>WIMSE Conformance Vector Explorer</h1>
     <p>
       Interactive reference for <code>draft-ezell-wimse-delegation-interop-profile</code> ·
+      <a href="https://www.webmethodman.com/toolbox">Toolbox</a> ·
       <a href="https://www.webmethodman.com/p/ezell-applied-intelligence">Ezell Applied Intelligence</a> ·
       <a href="https://github.com/webMethodMan/wimse-delegation-interop-profile">GitHub Repo</a>
     </p>
@@ -136,6 +175,11 @@
       <button class="pill" data-filter="ALLOW">Positive (ALLOW)</button>
     </div>
 
+    <div class="meta-bar">
+      <span id="count">Loading fixtures...</span>
+      <span>Source: <a href="../fixtures/vectors.json" style="color:#0369a1;">vectors.json</a></span>
+    </div>
+
     <div class="layout">
       <div class="grid" id="list"></div>
       <div class="detail" id="detail">
@@ -144,43 +188,22 @@
     </div>
   </div>
 
-  <script>
-    // Replace or extend with your full NEG-01..NEG-13 and POS-01..POS-04 fixtures
-    const VECTORS = [
-      {
-        id: "NEG-01",
-        title: "Expired Delegation TTL",
-        decision: "DENY",
-        status: 401,
-        category: "Replay / TTL",
-        summary: "Rejects a delegation token whose exp timestamp is in the past.",
-        reason: "token_expired",
-        payload: { sub: "agent-b", act: { sub: "agent-a" }, exp: 1700000000, scope: "org/docs:read" }
-      },
-      {
-        id: "NEG-02",
-        title: "Missing Chain-Scoped Principal Binding (DT_0.sub)",
-        decision: "DENY",
-        status: 403,
-        category: "Binding / Proof",
-        summary: "Rejects a multi-hop chain that drops or alters the root authorizing principal.",
-        reason: "principal_binding_mismatch",
-        payload: { dt0_sub: "user-alice", hop_sub: "user-bob", allow_redelegation: true }
-      },
-      {
-        id: "POS-01",
-        title: "Valid Attenuated 2-Hop Delegation",
-        decision: "ALLOW",
-        status: 200,
-        category: "Scope Attenuation",
-        summary: "Accepts a valid chain where hop 2 narrows scope and preserves DT_0.sub.",
-        reason: "ok",
-        payload: { dt0_sub: "user-alice", scope_hop1: "org/docs", scope_hop2: "org/docs:read", jti: "uuid-pos-01" }
-      }
-    ];
+  <footer>
+    <a href="https://www.webmethodman.com/toolbox">← Back to webmethodman.com/toolbox</a>
+  </footer>
 
+  <script>
+    let VECTORS = [];
     let activeFilter = "ALL";
     let selectedId = null;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
     function renderList() {
       const q = document.getElementById("search").value.toLowerCase();
@@ -189,15 +212,19 @@
         const matchQuery = !q || JSON.stringify(v).toLowerCase().includes(q);
         return matchFilter && matchQuery;
       });
+
+      document.getElementById("count").textContent =
+        `Showing ${filtered.length} of ${VECTORS.length} vectors`;
+
       const listEl = document.getElementById("list");
       listEl.innerHTML = filtered.map(v => `
-        <div class="card ${v.id === selectedId ? "selected" : ""}" onclick="selectVector('${v.id}')">
+        <div class="card ${v.id === selectedId ? "selected" : ""}" onclick="selectVector('${escapeHtml(v.id)}')">
           <div class="card-head">
-            <span class="badge ${v.decision === "DENY" ? "badge-deny" : "badge-allow"}">${v.id} · ${v.decision} (${v.status})</span>
-            <span style="font-size:0.75rem;color:#64748b;">${v.category}</span>
+            <span class="badge ${v.decision === "DENY" ? "badge-deny" : "badge-allow"}">${escapeHtml(v.id)} · ${escapeHtml(v.decision)} (${escapeHtml(v.status)})</span>
+            <span style="font-size:0.75rem;color:#64748b;">${escapeHtml(v.category || "")}</span>
           </div>
-          <h3>${v.title}</h3>
-          <p>${v.summary}</p>
+          <h3>${escapeHtml(v.title)}</h3>
+          <p>${escapeHtml(v.summary || "")}</p>
         </div>
       `).join("") || "<p style='color:#64748b;'>No matching vectors.</p>";
     }
@@ -208,26 +235,65 @@
       selectedId = id;
       window.location.hash = id;
       renderList();
+
+      const payloadJson = JSON.stringify(v.payload, null, 2);
+      const sourceLink = v.sourceFile
+        ? `<p class="detail-meta"><strong>Source fixture:</strong> <a href="https://github.com/webMethodMan/wimse-delegation-interop-profile/blob/main/${encodeURI(v.sourceFile)}" style="color:#0369a1;"><code>${escapeHtml(v.sourceFile)}</code></a></p>`
+        : "";
+
       const detailEl = document.getElementById("detail");
       detailEl.innerHTML = `
-        <span class="badge ${v.decision === "DENY" ? "badge-deny" : "badge-allow"}">${v.id} · HTTP ${v.status} · ${v.decision}</span>
-        <h2 style="margin-top:0.5rem;font-size:1.15rem;">${v.title}</h2>
-        <p style="color:#475569;margin-top:0.25rem;">${v.summary}</p>
-        <p style="font-size:0.85rem;margin-top:0.75rem;"><strong>Expected reason_code:</strong> <code>${v.reason}</code></p>
-        <pre>${JSON.stringify(v.payload, null, 2)}</pre>
+        <span class="badge ${v.decision === "DENY" ? "badge-deny" : "badge-allow"}">${escapeHtml(v.id)} · HTTP ${escapeHtml(v.status)} · ${escapeHtml(v.decision)}</span>
+        <h2 style="margin-top:0.5rem;font-size:1.15rem;">${escapeHtml(v.title)}</h2>
+        <p style="color:#475569;margin-top:0.25rem;">${escapeHtml(v.summary || "")}</p>
+        <p class="detail-meta"><strong>Expected reason_code:</strong> <code>${escapeHtml(v.reason || "")}</code></p>
+        ${sourceLink}
+        <pre>${escapeHtml(payloadJson)}</pre>
         <div class="btn-row">
-          <button class="action" onclick="copyText('${encodeURIComponent(JSON.stringify(v.payload, null, 2))}')">Copy JSON</button>
-          <button class="action secondary" onclick="copyLink('${v.id}')">Copy Vector Link</button>
+          <button class="action" id="copy-json-btn">Copy JSON</button>
+          <button class="action secondary" id="copy-link-btn">Copy Vector Link</button>
         </div>
       `;
+
+      document.getElementById("copy-json-btn").addEventListener("click", (e) => {
+        navigator.clipboard.writeText(payloadJson);
+        e.target.textContent = "Copied!";
+        setTimeout(() => { e.target.textContent = "Copy JSON"; }, 1200);
+      });
+      document.getElementById("copy-link-btn").addEventListener("click", (e) => {
+        const url = window.location.origin + window.location.pathname + "#" + v.id;
+        navigator.clipboard.writeText(url);
+        e.target.textContent = "Link Copied!";
+        setTimeout(() => { e.target.textContent = "Copy Vector Link"; }, 1200);
+      });
     }
 
-    function copyText(encoded) {
-      navigator.clipboard.writeText(decodeURIComponent(encoded));
-    }
+    async function loadVectors() {
+      const listEl = document.getElementById("list");
+      const detailEl = document.getElementById("detail");
+      listEl.innerHTML = "<p style='color:#64748b;'>Loading conformance fixtures...</p>";
 
-    function copyLink(id) {
-      navigator.clipboard.writeText(window.location.origin + window.location.pathname + "#" + id);
+      try {
+        const res = await fetch("../fixtures/vectors.json", { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} while loading ../fixtures/vectors.json`);
+        }
+        const data = await res.json();
+        VECTORS = Array.isArray(data) ? data : (data.vectors || []);
+
+        renderList();
+
+        const hashId = window.location.hash.replace("#", "");
+        if (hashId && VECTORS.some(v => v.id === hashId)) {
+          selectVector(hashId);
+        } else if (VECTORS.length) {
+          selectVector(VECTORS[0].id);
+        }
+      } catch (err) {
+        document.getElementById("count").textContent = "Failed to load fixtures";
+        listEl.innerHTML = `<p style="color:#991b1b;">Error: ${escapeHtml(err.message)}</p>`;
+        detailEl.innerHTML = "<p style='color:#64748b;'>Confirm that <code>docs/fixtures/vectors.json</code> exists and is valid JSON.</p>";
+      }
     }
 
     document.getElementById("search").addEventListener("input", renderList);
@@ -240,13 +306,14 @@
       });
     });
 
-    const hashId = window.location.hash.replace("#", "");
-    renderList();
-    if (hashId && VECTORS.some(v => v.id === hashId)) {
-      selectVector(hashId);
-    } else if (VECTORS.length) {
-      selectVector(VECTORS[0].id);
-    }
+    window.addEventListener("hashchange", () => {
+      const hashId = window.location.hash.replace("#", "");
+      if (hashId && VECTORS.some(v => v.id === hashId)) {
+        selectVector(hashId);
+      }
+    });
+
+    loadVectors();
   </script>
 </body>
 </html>
