@@ -110,7 +110,7 @@ jobs:
           RECEIPTS="conformance/nti-receipts/receipts"
           PUBKEY="conformance/nti-receipts/keys/WIMSE-01-01.pub"
           SCHEMA="conformance/schema/nti-receipt-schema.json"
-          VERIFIER="conformance/nti-receipts/verify_witness_receipt.py"
+          VERIFIER="conformance/nti-receipts/verify_wimse_receipt.py"
 
           check() {
             local expected="$1"
