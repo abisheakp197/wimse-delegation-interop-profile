@@ -124,21 +124,29 @@ jobs:
 
       - name: Pinned verdicts and exit codes
         run: |
-          set -u
+          # The runner's default shell is `bash -e`, so an expected non-zero exit
+          # (Case A is 2, Case B is 1) aborts the script before `got=$?` runs.
+          # Every invocation is therefore guarded with `|| got=$?`, which is the
+          # only place the exit code is allowed to be non-zero.
+          set -uo pipefail
           V=conformance/nti-receipts/verify_wimse_receipt.py
           R=conformance/nti-receipts/receipts
           K=conformance/nti-receipts/keys/WIMSE-EX-01.pub
           S=conformance/schema/nti-receipt-schema.json
+          : "${V:?}" "${R:?}" "${K:?}" "${S:?}"
+
           check() {
             expected=$1; name=$2; shift 2
-            python "$V" "$@" >/dev/null 2>&1
-            got=$?
+            got=0
+            out=$(python "$V" "$@" 2>&1) || got=$?
             if [ "$got" -ne "$expected" ]; then
-              echo "$name: expected exit $expected, got $got"
+              echo "::error::$name: expected exit $expected, got $got"
+              echo "$out"
               exit 1
             fi
             echo "$name: exit $got (expected $expected)"
           }
+
           check 0 "WIMSE-EX-01 PASS"       --receipt "$R/WIMSE-EX-01-execution-observed.json" --public-key "$K" --schema "$S"
           check 2 "Case A INCONCLUSIVE"    --receipt "$R/WIMSE-A-zero-arrivals-window-open.json" --public-key "$K" --schema "$S"
           check 1 "Case B FAIL"            --receipt "$R/WIMSE-B-zero-arrivals-sealed-submission.json" --public-key "$K" --schema "$S"
