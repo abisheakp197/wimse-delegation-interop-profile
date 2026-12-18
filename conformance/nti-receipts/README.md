@@ -260,3 +260,19 @@ attachment step.
 The private key is not in this repository. The receipts are fixed artifacts; to
 re-sign you need a key of your own and the recipe above. `revoked_at` is
 carried as `null` in all three receipts: nothing was revoked in these cases.
+
+## Revision 2: `nti.wimse.interop/2`
+
+Revision 1 is frozen as published: same fields, four Merkle slots, pinned roots.
+Revision 2 adds a fifth slot for `signing_key_id` and requires the status
+provenance (`source_id`, `source_version`, `response_digest`, `recorded_at`,
+`revoked_at`) that makes a status answer checkable. Adding a slot changes every
+root, so the two revisions are separate and a verifier must not check a receipt
+under a revision it does not name.
+
+The normative shape is `conformance/schema/nti-receipt-schema-v2.json`. The
+receipts for revision 2 are not committed here: they are generated and pinned in
+`Neutral-Trust-Infrastructure/interop/wimse-v2/`, together with `cases.json`,
+which records the expected `integrity_verdict`, `authority_verdict`,
+`final_verdict` and exit code for each of the six cases. That table is what a
+second implementation should be checked against.
