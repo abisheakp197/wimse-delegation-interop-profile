@@ -8,7 +8,7 @@
       label: "Ezell Applied Intelligence",
       href: "https://www.webmethodman.com/p/ezell-applied-intelligence",
       key: "brand",
-      iconSrc: "../shared/EAI-logo-lt-trans.png",
+      iconSrc: "../shared/EAI-logo-t-transl.png",
     },
     { label: "Toolbox", href: "https://www.webmethodman.com/p/toolbox", key: "toolbox" },
     { label: "Vector Explorer", href: "../vectors/index.html", key: "vectors" },
@@ -35,7 +35,7 @@
         return (
           `${sep}` +
           `<a href="${l.href}" class="site-nav-icon-link" title="${l.label}"${currentAttr}>` +
-          `<img class="site-nav-icon" src="${l.iconSrc}" alt="${l.label}">` +
+          `<img class="site-nav-icon" src="${l.iconSrc}" alt="${l.label}" onerror="this.style.display='none'">` +
           `<span class="sr-only">${l.label}</span>` +
           `</a>`
         );
