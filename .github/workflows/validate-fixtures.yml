@@ -41,7 +41,7 @@ jobs:
           import glob
           import json
           import sys
-          from jsonschema import Draft202012Validator, validators
+          from jsonschema import Draft202012Validator
 
           schema_path = "conformance/schema/fixture.schema.json"
           with open(schema_path, "r", encoding="utf-8") as f:
@@ -78,7 +78,6 @@ jobs:
               elif fid:
                   seen_ids[fid] = path
 
-              # Verify filename prefix matches fixture ID
               basename = path.rsplit("/", 1)[-1]
               if fid and not basename.startswith(f"{fid}-"):
                   errors.append(f"{path}: filename must start with '{fid}-'")

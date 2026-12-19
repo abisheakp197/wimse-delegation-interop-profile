@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WIMSE Conformance Vector Explorer | Ezell Applied Intelligence</title>
+  <link rel="stylesheet" href="../shared/site.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .search-input {
+      flex: 1 1 280px;
+      padding: 10px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: #ffffff;
+    }
+    .search-input:focus {
+      outline: 2px solid #0ea5e9;
+      border-color: #0ea5e9;
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+    }
+    .filter-btn {
+      padding: 8px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #334155;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: #0b192c;
+      color: #f8fafc;
+      border-color: #0b192c;
+    }
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: #64748b;
+      margin-bottom: 16px;
+    }
+    .meta-bar a {
+      color: #0369a1;
+      text-decoration: none;
+    }
+    .meta-bar a:hover {
+      text-decoration: underline;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .vector-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 75vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .vector-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .vector-card:hover {
+      border-color: #94a3b8;
+    }
+    .vector-card.selected {
+      border-color: #0b192c;
+      box-shadow: 0 0 0 1px #0b192c;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: nowrap;
+    }
+    .badge-deny {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+    .badge-allow {
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+    }
+    .card-type {
+      font-size: 0.72rem;
+      color: #64748b;
+      text-align: right;
+    }
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 1.35;
+      margin: 0;
+    }
+    .detail-panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 20px;
+      min-width: 0;
+    }
+    .detail-header h2 {
+      margin: 10px 0 8px;
+      font-size: 1.2rem;
+      color: #0f172a;
+    }
+    .detail-meta {
+      font-size: 0.84rem;
+      color: #475569;
+      margin: 4px 0;
+    }
+    .detail-meta code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      color: #0f172a;
+    }
+    .json-viewer {
+      margin-top: 14px;
+      background: #0b192c;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      min-width: 0;
+    }
+    .error-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    @media (max-width: 820px) {
+      .layout {
+        grid-template-columns: 340px minmax(0, 1fr);
+      }
+      .vector-list {
+        max-height: 320px;
+      }
+    }
+  </style>
+</head>
+<body data-page="vectors" data-title="WIMSE Conformance Vector Explorer">
+  <header id="site-header"></header>
+
+  <main>
+    <div class="toolbar">
+      <input
+        id="searchInput"
+        class="search-input"
+        type="text"
+        placeholder="Search by ID (NEG-01), claim (DT_0.sub, jti), or reason..."
+        aria-label="Search conformance vectors"
+      >
+      <div class="filters">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="negative">Negative (DENY)</button>
+        <button class="filter-btn" data-filter="positive">Positive (ALLOW)</button>
+      </div>
+    </div>
+
+    <div class="meta-bar">
+      <span id="countLabel">Loading fixtures...</span>
+      <span>Source: <a href="../fixtures/vectors.json">vectors.json</a></span>
+    </div>
+
+    <div id="content" class="layout">
+      <div id="vectorList" class="vector-list"></div>
+      <div id="detailPanel" class="detail-panel">
+        <p style="color:#64748b;margin:0;">Select a vector to inspect its JSON fixture.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script src="../shared/chrome.js"></script>
+  <script>
+    (function () {
+      const searchInput = document.getElementById("searchInput");
+      const countLabel = document.getElementById("countLabel");
+      const vectorList = document.getElementById("vectorList");
+      const detailPanel = document.getElementById("detailPanel");
+      const filterButtons = Array.from(document.querySelectorAll(".filter-btn"));
+
+      let allVectors = [];
+      let activeFilter = "all";
+      let selectedId = null;
+
+      function isPositive(v) {
+        return String(v.id || "").toUpperCase().startsWith("POS");
+      }
+
+      function expectedStatus(v) {
+        if (v.expected && v.expected.http_status) return v.expected.http_status;
+        if (v.http_status) return v.http_status;
+        return isPositive(v) ? 200 : 403;
+      }
+
+      function expectedDecision(v) {
+        if (v.expected && v.expected.decision) return String(v.expected.decision).toUpperCase();
+        return isPositive(v) ? "ALLOW" : "DENY";
+      }
+
+      function expectedReason(v) {
+        return (v.expected && v.expected.reason_code) || v.expected_reason_code || (isPositive(v) ? "allowed" : "denied");
+      }
+
+      function sourcePath(v) {
+        return v._source_file || v.source_file || "";
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function renderDetail(v) {
+        if (!v) {
+          detailPanel.innerHTML = '<p style="color:#64748b;margin:0;">No vector matches your current filter.</p>';
+          return;
+        }
+        const pos = isPositive(v);
+        const badgeClass = pos ? "badge-allow" : "badge-deny";
+        const src = sourcePath(v);
+        const displayObj = { ...v };
+        delete displayObj._source_file;
+
+        detailPanel.innerHTML = `
+          <div class="detail-header">
+            <span class="badge ${badgeClass}">${escapeHtml(v.id || "UNKNOWN")} &middot; HTTP ${escapeHtml(expectedStatus(v))} &middot; ${escapeHtml(expectedDecision(v))}</span>
+            <h2>${escapeHtml(v.title || v.id || "Untitled Vector")}</h2>
+            <p class="detail-meta"><strong>Expected reason_code:</strong> <code>${escapeHtml(expectedReason(v))}</code></p>
+            ${src ? `<p class="detail-meta"><strong>Source fixture:</strong> <code>${escapeHtml(src)}</code></p>` : ""}
+          </div>
+          <pre class="json-viewer"><code>${escapeHtml(JSON.stringify(displayObj, null, 2))}</code></pre>
+        `;
+      }
+
+      function renderList() {
+        const q = searchInput.value.trim().toLowerCase();
+        const filtered = allVectors.filter((v) => {
+          const pos = isPositive(v);
+          if (activeFilter === "positive" && !pos) return false;
+          if (activeFilter === "negative" && pos) return false;
+          if (!q) return true;
+          return JSON.stringify(v).toLowerCase().includes(q);
+        });
+
+        countLabel.textContent = `Showing ${filtered.length} of ${allVectors.length} vectors`;
+
+        if (!filtered.length) {
+          vectorList.innerHTML = "";
+          renderDetail(null);
+          return;
+        }
+
+        if (!selectedId || !filtered.some((v) => v.id === selectedId)) {
+          selectedId = filtered[0].id;
+        }
+
+        vectorList.innerHTML = filtered
+          .map((v) => {
+            const pos = isPositive(v);
+            const badgeClass = pos ? "badge-allow" : "badge-deny";
+            const selClass = v.id === selectedId ? "selected" : "";
+            return `
+              <div class="vector-card ${selClass}" data-id="${escapeHtml(v.id)}">
+                <div class="card-top">
+                  <span class="badge ${badgeClass}">${escapeHtml(v.id)} &middot; ${escapeHtml(expectedDecision(v))} (${escapeHtml(expectedStatus(v))})</span>
+                  <span class="card-type">${pos ? "Positive" : "Negative"}<br>Conformance</span>
+                </div>
+                <p class="card-title">${escapeHtml(v.title || v.id)}</p>
+              </div>
+            `;
+          })
+          .join("");
+
+        vectorList.querySelectorAll(".vector-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            selectedId = card.dataset.id;
+            window.history.replaceState(null, "", `#${encodeURIComponent(selectedId)}`);
+            renderList();
+          });
+        });
+
+        renderDetail(filtered.find((v) => v.id === selectedId));
+      }
+
+      filterButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          filterButtons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeFilter = btn.dataset.filter;
+          renderList();
+        });
+      });
+
+      searchInput.addEventListener("input", renderList);
+
+      fetch("../fixtures/vectors.json")
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status} while loading ../fixtures/vectors.json`);
+          return res.json();
+        })
+        .then((data) => {
+          allVectors = Array.isArray(data) ? data : (data.vectors || []);
+          const hashId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+          if (hashId && allVectors.some((v) => v.id === hashId)) {
+            selectedId = hashId;
+          }
+          renderList();
+        })
+        .catch((err) => {
+          countLabel.textContent = "Failed to load fixtures";
+          document.getElementById("content").innerHTML = `
+            <div class="error-box">
+              <strong>Error:</strong> ${escapeHtml(err.message)}<br>
+              Confirm that <code>docs/fixtures/vectors.json</code> exists and is valid JSON.
+            </div>
+          `;
+        });
+    })();
+  </script>
+</body>
+</html>
