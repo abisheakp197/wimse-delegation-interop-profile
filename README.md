@@ -4,6 +4,8 @@ Working draft, conformance test matrix, and executable fixtures for **`draft-eze
 
 > **Note on Canonical Status:** This repository is the collaborative working workspace for the Internet-Draft. Official versioned submissions and working group milestones are tracked on the [IETF Datatracker](https://datatracker.ietf.org/doc/draft-ezell-wimse-delegation-interop-profile/).
 
+The NTI WIMSE receipt suite and fixtures live on branch nti-receipts-canonicalization-hardening at commit 5eed7d4 (conformance/nti-receipts/), not on main.
+
 ---
 
 ## Overview
